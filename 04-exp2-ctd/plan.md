@@ -1453,7 +1453,7 @@ M50 首达 30k–190k，M75 10k–20k，M100 20k–50k。
 
 结论：M=50–100 全在拓扑响应饱和区，正式浓度响应必须下移到 M=0–50。
 
-### 13.4 `B-transition`（运行中）
+### 13.4 `B-transition`（完成）
 
 配置 `infile/brackley_transition_pilot.yaml`：M=[0,10,20,30,40,50]，每点 8 副本，
 相同 `eps=3.5` / down-branch / periodic-10k / `n_prod=4e6` 协议。48 runs、24 并发、
@@ -1469,3 +1469,26 @@ restart 也全部存在（23/23 valid），最后由唯一 transient user unit �
 burn-in=2e6 后，组均 `phi_eff` 随 M=0/10/20/30/40/50 为
 0.0021/0.0025/0.0032/0.0035/0.0042/0.0049。该窗口没有 B-periodic 的过密相，
 适合下一步估计 durable-knot fraction 的浓度转变。数据总量 721 MB。
+
+### 13.5 periodic topology 结果与正式扩充决策
+
+`analysis/periodic_topology.py --batch B-transition` 已完成。主终点定义为生产终点前
+连续 `persist=1e5` 步的所有 10k-snapshot 均保持 knotted；辅助量为曾达到同样持续
+判据的 `ever_durable` 和 burn-in=2e6 后的 `late_occupancy`。
+
+M=0/10/20/30/40/50 的主终点分别为 1/8、0/8、5/8、7/8、8/8、8/8；后半程
+occupancy 为 0.011/0.136/0.750/0.942/0.978/0.997。Wilson 95% CI 仍很宽，
+但转变窗口已明确位于 **M=10–30**，M≥40 饱和，没必要继续给 M50 增加副本。
+
+下一批采用同一个 `B-transition` batch 和同一 seed 规则，把
+`M=[0,10,20,30,40]` 从 8 扩至 **32 副本/格**。dispatcher 会跳过已完成的前 8 个，
+只新增 5×24=120 runs；`n_prod=4e6`、periodic-10k、down-branch 和力场均不变。
+这样每个格点在 p≈0.5 时的二项标准误约 0.088，足以区分约 0.1 与 0.8 的端点，
+同时保留 M0 的 detector/background 基线和 M40 的饱和端。完成后再决定是否在
+M=15/25 插点；不在现有 8 副本上提前拟合 Hill exponent。
+
+扩充批次已提交。24 并发时实测 production loop 约 862 steps/s/worker，出现明显的
+内存带宽/L3 负收益；在 checkpoint 边界停止后改为 12 并发 `--resume`。当时 16 个
+未完成 checkpoint 均有匹配 restart，范围 0.23e6–3.83e6，续跑没有重置任何随机种子
+或改变物理参数。后续 dispatcher 必须用实测总吞吐选并发，不能把“允许上限 24”误当作
+“性能最优 24”。

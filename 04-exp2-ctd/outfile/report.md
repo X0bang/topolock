@@ -4,7 +4,7 @@
 > **不熟悉这个项目？先读这三份**：[`TopoLock-Projecr-Plan.md`](../../TopoLock-Projecr-Plan.md) 科学问题与实验设计｜[`CLAUDE.md`](../../CLAUDE.md) 工程约定与踩过的坑｜[`目录与命名约定.md`](../../目录与命名约定.md) 目录结构与命名规则
 <!-- 背景导航 -->
 
-**日期**：2026-08-15（当日二次更新）　**状态**：代码全部落地并验证；**正式批次尚未提交**
+**日期**：2026-08-16　**状态**：restraint 正式批次 `P1` 已完成；Brackley 显式线已定位浓度转变区，正在扩充统计功效
 
 > 🔵 **2026-08-15 下午起，04 有两条平行线。** 本报告的第 1–5 节写的是
 > **restraint 线**（`fix restrain` 谐振子桥）。第 6 节那条方法学局限催生了
@@ -715,3 +715,52 @@ down-branch、periodic-10k、`n_prod=4e6` 协议；48 runs/24 并发。配置在
 判型墙。批次总数据 721 MB。中途发生过重复 dispatcher 导致 checkpoint 竞态；停止
 全部重复 worker 后逐 run 审计，所有未完成 checkpoint 均与 restart 23/23 配对，最终
 由唯一 transient user unit 完成，完整的 48 个终态均存在。
+
+### 9.7 `B-transition` periodic topology：转变位于 M=10–30
+
+新增 `analysis/periodic_topology.py`，把 periodic snapshots 上的拓扑读出固定为三个
+互不混淆的 operational observables：
+
+1. `ever_durable`：第一次出现 knotted，且随后 `persist=100000` 步内每个已采样
+   snapshot 都保持 knotted；之后仍允许解结。因此它是带时间分辨率限制的首达量。
+2. `endpoint_resistant`：在生产终点前连续 `100000` 步的所有 snapshot 都是 knotted。
+   这是当前最接近固定时刻 protease-resistant fraction 的**主终点**。
+3. `late_occupancy`：丢弃前 `2e6` 步后，periodic snapshots 中 knotted 的比例。
+   它描述后半程占据率，不等同于首达概率或 event-level rate。
+
+脚本额外修正了一个统计边界：当 horizon 小于 `persist`、或窗口没有覆盖完整的
+`[T-persist,T]` 时必须判为 unavailable/negative，不能因为当前看到一个 knotted
+snapshot 就提前记阳性。4 个合成边界测试全部通过。
+
+| `N_prot=M` | n | `ever_durable` | `endpoint_resistant` | Wilson 95% CI | mean late occupancy | median observed first durable |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 8 | 2/8 | 1/8 = 0.125 | [0.02, 0.47] | 0.011 | 2.605e6 |
+| 10 | 8 | 6/8 | 0/8 = 0.000 | [0.00, 0.32] | 0.136 | 1.075e6 |
+| 20 | 8 | 8/8 | 5/8 = 0.625 | [0.31, 0.86] | 0.750 | 5.25e5 |
+| 30 | 8 | 8/8 | 7/8 = 0.875 | [0.53, 0.98] | 0.942 | 2.35e5 |
+| 40 | 8 | 8/8 | 8/8 = 1.000 | [0.68, 1.00] | 0.978 | 5.5e4 |
+| 50 | 8 | 8/8 | 8/8 = 1.000 | [0.68, 1.00] | 0.997 | 7.5e4 |
+
+结论是浓度响应转变落在 **M=10–30**，M≥40 已接近饱和；这与 compaction 的平滑
+增大同时出现，但当前 8 副本的 CI 很宽，M=0 的 1/8 与 M=10 的 0/8 也完全在抽样
+误差内，不能解读成低浓度非单调。值得注意的是 M=20/30 的主终点 0.625/0.875 已
+跨过实验约 0.10→0.82 的范围，但这只说明模型产生了可解析的 concentration response，
+**不能**把某个 M 直接标成 EQ/WT：M 是盒中 generic binder 数，当前模型也还没有
+把 binder 与 catalytic core tether 成完整 topo IIα。
+
+原始输出：`outfile/B-transition/periodic_topology_runs.tsv`（逐副本）、
+`periodic_topology_summary.tsv`（格点汇总）和 `periodic_p_res.tsv`（随时间的主终点
+曲线）。正式图应画：横轴 M、纵轴 `endpoint_resistant`，显示单个格点的 Wilson CI；
+另画 `periodic_p_res.tsv` 的阶梯/点线时间曲线。不要把分类浓度点用平滑曲线连接成
+已经证实的 Hill law；拟合只能在副本扩充后作为描述性模型，并报告不确定度。
+
+#### 副本扩充与并发实测
+
+同一 `B-transition` batch 已按相同 seed 规则把 M=0/10/20/30/40 扩到 32 副本，
+`--resume` 会保留并跳过原有 8 个，只新增 120 runs；M50 已饱和，不再浪费副本。
+首次按并发上限 24 启动时，生产 loop 实测约 1.16 s/1000 steps，即约
+862 steps/s/worker。24 路虽然核数未超限，但内存带宽/L3 竞争令总吞吐低于此前
+12 路 `B-periodic`，因此在 checkpoint 边界停止并改成 **12 并发续跑**。停止时已有
+109 个全批次目录到达终点，16 个运行中 checkpoint 均有效（0.23e6–3.83e6）；
+续跑未改 seed、力场、制备或生产协议。派发日志：
+`outfile/probes/B-transition_expand.log` 与 `B-transition_expand12.log`。
