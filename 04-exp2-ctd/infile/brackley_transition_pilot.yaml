@@ -1,0 +1,50 @@
+# Brackley periodic concentration-transition pilot (2026-08-16).
+# M=50--100 was already 100% persistently knotted, so scan below saturation.
+
+stage: exp2_ctd
+replicas: 8
+seed_base: 20280816
+
+chain:
+  model: plain
+  n_beads: 1000
+  init_config: null
+
+topo:
+  seg_len: 50
+  soft_A: 2.0
+  soft_mem: 20.0
+  window: behind
+  rate: 0.1
+  placements: [random]
+
+prot:
+  n_prots: [0, 10, 20, 30, 40, 50]
+  epsilons: [3.5]
+  cut: 1.8
+  type: 6
+  eps_prep: 6.0
+  prep_steps: 1000000
+
+integrator:
+  temperature: 1.0
+  t_damp: 1.0
+  timestep: 0.01
+
+schedule:
+  n_equil: 500000
+  n_prod: 4000000
+  chunk: 1000
+  dump_every: 10000
+
+passage:
+  every: null
+  min_sep: 3
+  frames_max: 0
+
+control:
+  jobs: 24
+  resume: true
+  topo_off_replicas: 2
+  topo_off_n_prot: 50
+  topo_off_eps: 3.5

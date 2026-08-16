@@ -507,8 +507,8 @@ Level 1 的用途是标定 kernel，不是直接跑到实验时标。
 | # | 事项 | 状态 |
 |---|---|---|
 | 1 | **`ctd_k` 未定** | 已知偏硬 2–4 倍。三次标定均未定值。⚠️ 受 §6.1 第 2 条影响，标定本身的物理意义存疑 |
-| 2 | **`n_prod` 未定** | 文献量级：上游 NAR 2022 是 5×10⁸、Brackley 是 10⁷。建议 **4×10⁶**（首达时间的 40 倍以上），但**应由 pilot 的首达分布决定**，该分析尚未跑 |
-| 3 | **首达分析** | 🔄 **正在 `P-pilot` 上跑**（判型 10/14）。已能从缓存看出：首达是**事件级可测**的，自由链约 **2.4×10⁴ 步**就打上 4_1 —— 所以 `n_prod` 不受首达约束，真正的约束是稳态与统计量 |
+| 2 | **`n_prod`** | ✅ 已由 pilot 定为 **4×10⁶**，见 §9.1；正式 `P1` 已完成 |
+| 3 | **首达分析** | ✅ `P1` 的 112 个生产副本全部判型，Kaplan–Meier 与 rate 分析见 §9.4–9.5 |
 
 ## 9. 2026-08-16 更新：`n_prod` 已定，restraint 正式批次已完成
 
@@ -569,6 +569,67 @@ dry-run 曾估计约 6.4 h，而实测为 11.3 h。差异说明此前把单 work
 分析时还发现并修复了一个聚合 bug：两个 topo-off run 原本会被混入
 `N_bridge=100,k_off=0.02`，令该格显示 18 个副本。现在逐 run 表仍保留 topo-off
 用于核对压实度，但生产格点汇总明确排除它们。
+
+### 9.4 持久首达与 Kaplan–Meier 结果
+
+全部 112 个生产 run 的 313,949 个 passage-adjacent frames 已完成 knot typing，
+无 timeout。`persist=1000` 步时：
+
+| `N_bridge` | `k_off` | 首达/16 | KM median `t_first` | 指数 `tau`（仅汇总） | CV |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 0.2 | 7/16 | **未达到** | 6,808,944 | 0.50 |
+| 50 | 0.02 | 16/16 | 16,510 | 20,286 | 0.63 |
+| 50 | 0.2 | 16/16 | 14,060 | 12,614 | 0.70 |
+| 75 | 0.02 | 16/16 | 17,400 | 22,486 | 0.89 |
+| 75 | 0.2 | 16/16 | 12,600 | 14,766 | 0.68 |
+| 100 | 0.02 | 16/16 | 17,440 | 21,872 | 0.75 |
+| 100 | 0.2 | 16/16 | 6,800 | 9,547 | 1.04 |
+
+在固定窗口 20k 步时，各格阳性数依次为 0/16、11/16、12/16、8/16、13/16、
+8/16、15/16；50k 步时所有有桥格达到 15–16/16，而无桥仍为 0/16。到 4e6
+步无桥也只有 7/16，因此其 KM 生存曲线仍高于 0.5，**KM median 不存在**。
+
+分析时修复了一个右删失口径错误：旧表把“已首达的 7 个无桥副本”的普通中位数
+1.31e6 错叫成总体中位数。现在中位数由 Kaplan–Meier 曲线首次达到 `S<=0.5`
+定义；同时 tied events/censoring 按时刻成组处理，结果不再依赖输入顺序。
+
+`persist` 仍是重要的 operational definition：从 1000 提到 10000 步时，有桥格
+KM median 可增加约 1–2 倍。因此主文必须展示 `δ=0/1000/10000` 敏感性，不能把
+1000 当作天然常数。数据：`outfile/P1/first_passage.tsv`；日志：
+`outfile/probes/P1_first_passage.log`。正式图应运行不带 `--no-plot` 的
+`analysis/first_passage.py`，绘制 `P_res(t)=1-S(t)` 阶梯曲线并标出删失。
+
+### 9.5 knot creation/removal rate：当前 restraint 模型没有给出独立的长驻留收益
+
+新增 `analysis/ctd_knot_rate.py`，专门按步骤 04 的 `(N_bridge,k_off)` 轴汇总；
+原 `knot_rate.py` 继续只处理步骤 03 的 `φ` 轴，避免静默混轴。计数先跨副本 pooling
+再除以 dwell time，并以副本 bootstrap 给出 95% CI：
+
+| `N_bridge` | `k_off` | `k_create/10^6`（95% CI） | `k_remove/10^6` |
+|---:|---:|---:|---:|
+| 0 | 0.2 | 0.175 [0.075, 0.290] | 2.282 |
+| 50 | 0.02 | 31.517 [26.612, 38.232] | 4.292 |
+| 50 | 0.2 | 56.033 [48.705, 67.207] | 3.176 |
+| 75 | 0.02 | 50.001 [41.295, 63.799] | 1.880 |
+| 75 | 0.2 | 70.078 [56.519, 96.410] | 0.811 |
+| 100 | 0.02 | 50.880 [39.475, 66.262] | 0.815 |
+| 100 | 0.2 | 121.107 [86.491, 174.469] | 0.251 |
+
+桥联相对无桥把 `k_create` 提高约 180–690 倍，并随着压实增强显著降低
+`k_remove`。但在固定桥数下，**短驻留** `k_off=0.2` 反而比长驻留 0.02 快：
+50/75/100 桥分别为 1.78×、1.40×、2.38×。这不是预期的“长驻留增加同一处反复
+尝试”。更重要的是，短驻留格的 `φ_eff` 也更高；用步骤 03 的
+`k_create∝φ^2.49` 预测，仅密度差就应给 2.42×、1.34×、2.65×，与观测比值非常
+接近。**所以 P1 没有检测到独立于 compaction 的 residence-time 增益。**
+
+这条结论只否定当前 restraint 实现中的独立 `tau_res` 效应，不等于否定真实 CTD。
+当前桥由外部时钟随机拆建，短寿命桥更快探索新的 bead pairs，可能更容易退火进致密
+状态；它不服从 Bell's law，也没有 thermodynamic concentration axis。正因为如此，
+Brackley 显式粒子线必须继续，它是区分“真实显式吸附动力学”与“driver-managed
+重排伪效应”的必要对照。
+
+`persist=10000` 会把绝对 rate 降低约 2–3 倍，但短驻留更快的方向不变。数据：
+`outfile/P1/ctd_knot_rate.tsv`；日志：`outfile/probes/P1_knot_rate.log`。
 | 4 | ~~是否改用显式粒子~~ | ✅ **已做**，作为**第二条平行线**而不是替换。见 [§9](#9-brackley-线显式桥联蛋白2026-08-15-新开)。走 Brackley **2013 的各向同性版**而不是 2020 patchy 刚体（后者要换整套积分路径，不该和"显式化"捆在一起做） |
 | 5 | `_THROUGHPUT` 补 (24, 850) | 未做。当前 dry-run 在 24 并发处高估 |
 | 6 | 结型 ↔ 链尺寸耦合的直接检验 | ✅ **已做，否定**（`probe_rg_at_knot.py`，零机时）。瞬时版**问法本身是错的**（事件帧只隔 10 步，R_g 弛豫时标 10⁴–10⁵ 步，差四个量级）；平衡版符号与预言相反但只有 2 条 run 够格。🔴 **副产物才是重点**：14 条 run 里只有 2 条同时见过有结与无结态，其余全程一个态 —— `P_create` 的分母不存在。详见 `../plan.md` §11.8 |
@@ -576,3 +637,81 @@ dry-run 曾估计约 6.4 h，而实测为 11.3 h。差异说明此前把单 work
 
 **生产批次形态**（`--dry-run` 已验）：322 run = 288 生产 + 32 无桥对照 + 2 topo-off 自检，
 并发 24，dry-run 报 4.2 h，**按实测 850 步/秒重算约 5 h**。
+
+### 9.6 Brackley 显式线当前运行（2026-08-16）
+
+`B-pilot` 证明原先从无制备 up branch 选择的 `M=150–250` 在正式 down-branch
+制备后会过度压实。因此现已提交 `B-down`：`eps_P=3.5`、
+`eps_prep=6.0` 持续 `1e6` steps、`N_prot=[50,75,100,125,150]`、每点 4 副本、
+`n_prod=2e6`，共 20 runs/20 并发。配置固化在
+`infile/brackley_down_pilot.yaml`，数据写入 `outfile/B-down/`。
+
+本轮不是正式科学比较，而是 production-grid calibration。验收顺序为：先检查
+`|R_g drift|<=5%`，再要求 `phi_eff` 落入步骤 03 已验证的 0.005–0.03 区间，最后
+检查同一 `N_prot` 的 4 个副本是否分裂成稀/密两相。未通过前不会扩大到 32 副本。
+
+#### `B-down` 结果
+
+20/20 runs 成功，实际墙钟 28.0 min。burn-in 1e6 后：
+
+| `N_prot` | 副本 | mean `R_g` | group `φ_eff` | 满足逐 run `|drift|≤5%` |
+|---:|---:|---:|---:|---:|
+| 50 | 4 | 18.41 | 0.0093 | 1/4 |
+| 75 | 4 | 16.95 | 0.0119 | 0/4 |
+| 100 | 4 | 16.70 | 0.0125 | 3/4 |
+| 125 | 4 | 12.66 | 0.0287 | 1/4 |
+| 150 | 4 | 11.31 | 0.0401 | 1/4 |
+
+密度上，50–100 是候选窗口；125 的部分副本已超过 0.037，150 组均超过 0.03。
+时间上，2e6 尚不足以给出稳定格点，副本既有继续收缩也有回胀，表明体系在双稳区
+发生慢交换或尚未弛豫。因此暂不把 YAML 正式网格改成这些值。
+
+passages 数从 M50 的 0.29–0.42M 上升到 M150 的 1.08–1.27M。检查确认：
+DNA–DNA WCA 仍在；`gather_atoms` 只截取 id 1–1000 的 DNA；topo-off 是 0；
+M50/M100 的事件分别分布在约 14k/24k 个 bead pairs，不是单 pair 高频抖动。
+当前最可能的物理解释是显式 binders 在 soft catalytic segment 周围维持了大量
+juxtaposition，产生反复 strand passage。由于 frame 数接近存储上限，本 pilot
+只用于 compaction calibration，不做完整 knot-rate。
+
+必须强调模型边界：当前显式线是“一个 catalytic segment + 多个自由 Brackley
+binders”，而非“多个带 CTD 的完整 topo IIα 粒子”。它解决了 restraint 的
+thermodynamic consistency 与浓度轴问题，却尚未把 binder 与 catalytic core
+tether 成同一分子；所以百万 passages 不能直接解释成真实 topo IIα turnover。
+
+数据：`outfile/B-down/compaction.tsv`、`outfile/probes/B-down_compaction.log`，
+逐 run passage 数据在 `outfile/B-down/<tag>/passage_log.tsv`。
+
+#### 存储约束与 periodic pilot
+
+`B-down` 总计占 36 GB，单 run 的 `passage_frames.f32` 为 1.8–2.2 GB；若把
+32 副本、4e6 步正式批次照此展开，预计将达到数百 GB。由于百万级 recrossing
+还会让 event-level first passage 立即饱和，这既是工程存储墙，也是统计口径问题。
+
+已提交 `B-periodic`：保持显式蛋白、down-branch 制备、soft topo relocation 与
+4e6 生产段不变，仅关闭被动 passage recorder，改为每 1e4 步保存一次 DNA snapshot。
+格点为 M=50/75/100，各 4 副本，共 12 runs/12 并发。配置：
+`infile/brackley_periodic_pilot.yaml`；输出：`outfile/B-periodic/`。该批次将回答
+两件事：4e6 是否足以稳定 compaction，以及 bounded periodic sampling 是否足以
+定义可复现的 `P_knot(t)` 与持久状态。
+
+`B-periodic` 12/12 MD 成功，墙钟 18.4 min，总数据仅 188 MB。后 2e6 步的组均
+`phi_eff` 为 M50=0.0067、M75=0.0142、M100=0.0251，但 M100 有一条副本进入
+`phi=0.0647` 过密相。该过密副本单核判型 26 min 仍未结束，故只终止其分析进程，
+MD 数据完整保留；其余 11 条均完成 401 个 periodic snapshots 判型。
+
+拓扑响应已饱和：M50 4/4、M75 4/4、M100 3/3 最终持续有结，后半程 knotted
+occupancy 为 99.5–100%。以连续 100k 步仍有结作为 periodic persistence 判据，
+M50 首达 30k–190k，M75 为 10k–20k，M100 为 20k–50k。故 M=50–100 不能用于
+解析浓度响应斜率，下一轮必须下移到 M=0–50，寻找 0→1 transition。
+
+已提交 `B-transition`：M=[0,10,20,30,40,50]，每点 8 副本，保持同一
+down-branch、periodic-10k、`n_prod=4e6` 协议；48 runs/24 并发。配置在
+`infile/brackley_transition_pilot.yaml`。本轮的决策量是每个浓度的 durable-knot
+阳性比例和 compaction 相分数，而不是百万 passage 的逐事件 rate。
+
+`B-transition` 现已 48/48 MD 完成，0 hard error；48/48 periodic trajectories
+完成 knot typing。burn-in=2e6 后，M=0/10/20/30/40/50 的组均 `phi_eff` 分别为
+0.0021/0.0025/0.0032/0.0035/0.0042/0.0049，形成平滑的低密度浓度轴且没有过密
+判型墙。批次总数据 721 MB。中途发生过重复 dispatcher 导致 checkpoint 竞态；停止
+全部重复 worker 后逐 run 审计，所有未完成 checkpoint 均与 restart 23/23 配对，最终
+由唯一 transient user unit 完成，完整的 48 个终态均存在。

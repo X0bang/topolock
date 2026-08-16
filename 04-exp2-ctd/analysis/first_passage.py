@@ -110,16 +110,27 @@ def kaplan_meier(times: np.ndarray, events: np.ndarray) -> tuple[np.ndarray, np.
 
     返回 (时间点, S)。`P_res(t) = 1 - S(t)`，那才是与实验直接可比的量。
     """
-    order = np.argsort(times)
-    t, e = times[order], events[order]
+    t, e = np.asarray(times, float), np.asarray(events, bool)
     ts, s, alive = [0.0], [1.0], len(t)
     cur = 1.0
-    for i, (ti, ei) in enumerate(zip(t, e)):
-        if ei:
-            cur *= (alive - 1) / alive if alive > 0 else 1.0
+    # 同一时刻的 events 必须作为一组处理，随后再移除 censoring；逐行处理会让
+    # tied event/censor 的结果依赖输入顺序。
+    for ti in np.unique(t):
+        at = t == ti
+        d = int(np.sum(e[at]))
+        c = int(np.sum(~e[at]))
+        if d:
+            cur *= (alive - d) / alive if alive > 0 else 1.0
             ts.append(float(ti)); s.append(cur)
-        alive -= 1
+        alive -= d + c
     return np.array(ts), np.array(s)
+
+
+def km_median(times: np.ndarray, events: np.ndarray) -> float:
+    """Kaplan–Meier median；若 S(t) 从未降到 0.5，返回 NaN（不是删掉 censor 后取中位）。"""
+    ts, s = kaplan_meier(times, events)
+    hit = np.flatnonzero(s <= 0.5)
+    return float(ts[hit[0]]) if hit.size else math.nan
 
 
 def exp_mle(times: np.ndarray, events: np.ndarray) -> float:
@@ -233,7 +244,7 @@ def main() -> int:
         e = np.array([not x["censored"] for x in g], bool)
         obs = t[e]
         cv = float(obs.std(ddof=1) / obs.mean()) if obs.size > 1 and obs.mean() else math.nan
-        med = float(np.median(obs)) if obs.size else math.nan
+        med = km_median(t, e)
         tau = exp_mle(t, e)
         print(f"{key[0]:>9}{key[1]:>8.3f}{g[0]['tau_res']:>10.0f}{len(g):>5}"
               f"{int(e.sum()):>5}{int((~e).sum()):>5}{med:>14.0f}{tau:>12.0f}{cv:>7.2f}")
@@ -257,8 +268,10 @@ def main() -> int:
                           max_intervals=args.max_typed_intervals,
                           force=False, no_type=True, quiet=True)
                 g = [x for x in rr if (x["n_bridge"], x["k_off"]) == key]
-                obs = [x["t_first"] for x in g if not x["censored"]]
-                cs.append(f"{np.median(obs):9.0f}" if obs else f"{'—':>9}")
+                tt = np.array([x["t_first"] for x in g], float)
+                ee = np.array([not x["censored"] for x in g], bool)
+                med = km_median(tt, ee)
+                cs.append(f"{med:9.0f}" if np.isfinite(med) else f"{'—':>9}")
             print(f"{key[0]:>9}{key[1]:>8.3f} | " + " | ".join(cs))
 
     out = bdir / "first_passage.tsv"

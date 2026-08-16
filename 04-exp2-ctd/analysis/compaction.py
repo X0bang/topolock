@@ -123,6 +123,9 @@ def scan_run(run: Path, *, burn_in: int, line: str | None = None) -> dict | None
     if not keep:
         return None
     rgs = np.array([radius_of_gyration(traj.coords[k]) for k in keep])
+    half = max(1, len(rgs) // 2)
+    early = float(rgs[:half].mean())
+    late = float(rgs[half:].mean()) if half < len(rgs) else float(rgs[-1])
     n = int(spec["n_beads"])
     ax = driver.run_axes(spec, line)
     row = {
@@ -140,6 +143,7 @@ def scan_run(run: Path, *, burn_in: int, line: str | None = None) -> dict | None
         "rg_mean": float(rgs.mean()),
         "rg_sd": float(rgs.std(ddof=1)) if rgs.size > 1 else 0.0,
         "rg_last": float(rgs[-1]),
+        "rg_drift_pct": (late - early) / early * 100.0 if early else math.nan,
         "phi_eff": phi_eff(float(rgs.mean()), n),
     }
     row.update(bridge_stats(run, chunk=int(spec["chunk"])))
@@ -175,11 +179,12 @@ def main() -> int:
     a1n, a2n = rows[0]["a1_name"], rows[0]["a2_name"]
     if len({r["line"] for r in rows}) > 1:
         raise SystemExit("这个批次里混了两条线的 run —— 扫描轴不可比，分开成两个批次")
-    print(f"\n{'tag':<26}{a1n[:5]:>5}{a2n:>8}{'R_g':>8}{'±sd':>7}"
+    print(f"\n{'tag':<26}{a1n[:5]:>5}{a2n:>8}{'R_g':>8}{'±sd':>7}{'drift%':>8}"
           f"{'phi_eff':>9}{'tau_res 名义':>12}{'实测':>9}{'活桥均值':>9}")
     for r in rows:
         print(f"{r['tag']:<26}{r['n_bridge']:>5}{r['k_off']:>8.3f}"
-              f"{r['rg_mean']:>8.2f}{r['rg_sd']:>7.2f}{r['phi_eff']:>9.4f}"
+              f"{r['rg_mean']:>8.2f}{r['rg_sd']:>7.2f}{r['rg_drift_pct']:>8.1f}"
+              f"{r['phi_eff']:>9.4f}"
               f"{r['tau_res_nominal']:>12.0f}{r['tau_res_measured']:>9.0f}"
               f"{r['n_bridge_mean']:>9.1f}")
 
@@ -202,13 +207,17 @@ def main() -> int:
         ratio = (np.mean(tm) / tn) if tm and np.isfinite(tn) else math.nan
         print(f"{nb:>9}{ko:>8.3f}{len(g):>5}{rg:>8.2f}"
               f"{phi_eff(rg, 1000):>9.4f}{ratio:>18.2f}")
-    print("\n⚠️ tau_res 实测/名义**明显小于 1** 就说明 tau_res 这个轴没被控制住"
-          "（候选耗尽补不上桥，或续跑点丢桥）。那是 04 的主轴，不能含糊。")
+    if rows[0]["line"] == "restraint":
+        print("\n⚠️ tau_res 实测/名义**明显小于 1** 就说明 tau_res 这个轴没被控制住"
+              "（候选耗尽补不上桥，或续跑点丢桥）。那是 restraint 线的主轴，不能含糊。")
+    else:
+        print("\n⚠️ Brackley 线没有 tau_res 参数；生产格点还须检查逐 run |drift|<=5%，"
+              "不能只看副本平均 phi_eff。")
 
     out = bdir / "compaction.tsv"
     cols = ["tag", "topo_enabled", "line", "a1_name", "a2_name",
             "n_bridge", "k_off", "tau_res_nominal", "n_frames", "rg_mean",
-            "rg_sd", "rg_last", "phi_eff", "n_form", "n_break",
+            "rg_sd", "rg_last", "rg_drift_pct", "phi_eff", "n_form", "n_break",
             "tau_res_measured", "tau_res_p50", "n_bridge_mean"]
     with out.open("w") as fh:
         fh.write(f"# compaction.py  batch={batch}  burn_in={args.burn_in}\n")

@@ -1,0 +1,58 @@
+# Brackley explicit-protein down-branch pilot (2026-08-16).
+#
+# Purpose: B-pilot showed that the production preparation protocol makes
+# M=150--250 2.8--5.9x denser than the unprepared up branch.  Rescan the lower
+# concentration window before changing the production grid in brackley.yaml.
+
+stage: exp2_ctd
+replicas: 4
+seed_base: 20260816
+
+chain:
+  model: plain
+  n_beads: 1000
+  init_config: null
+
+topo:
+  seg_len: 50
+  soft_A: 2.0
+  soft_mem: 20.0
+  window: behind
+  rate: 0.1
+  placements: [random]
+
+prot:
+  n_prots: [50, 75, 100, 125, 150]
+  epsilons: [3.5]
+  cut: 1.8
+  type: 6
+
+  # Same down-branch history as the intended production batch: first condense
+  # at strong affinity, then switch to eps=3.5 without removing proteins.
+  eps_prep: 6.0
+  prep_steps: 1000000
+
+integrator:
+  temperature: 1.0
+  t_damp: 1.0
+  timestep: 0.01
+
+schedule:
+  n_equil: 500000
+  n_prod: 2000000
+  chunk: 1000
+  dump_every: 100000
+
+passage:
+  every: 10
+  min_sep: 3
+  frames_max: 200000
+
+control:
+  jobs: 20
+  resume: true
+  # These are required schema fields but are disabled for this pilot with
+  # --no-control --no-topo-off.  Existing B-pilot already supplies both checks.
+  topo_off_replicas: 2
+  topo_off_n_prot: 150
+  topo_off_eps: 3.5
