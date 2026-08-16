@@ -1,0 +1,93 @@
+# 步骤 01 —— 复现 NAR 2022，验证引擎与分析链路，零新物理
+#
+# 用上游自带的 N=1000 五叶结 (5_1) 平衡构型起步，跑 topo II 软核段介导的
+# 拓扑弛豫，看 5_1 -> 3_1 -> unknot 的衰减序列。
+#
+# 验收：结型衰减的定性序列与弛豫时标量级对上论文；static 明显慢于 random。
+# 不要求精确复刻曲线 —— 原文用了 32 副本 x 3e8 步，那个采样量本机大概率跑不起。
+#
+# ---------------------------------------------------------------------------
+# 本文件与 driver.RunSpec 的关系：**不是一一对应**，写 loader 前先看清楚。
+#
+# 本文件是**嵌套**的（按语义分组），`RunSpec` 是**扁平**的 dataclass，
+# 且本文件描述的是**一组** run，`RunSpec` 描述的是**一次** run。loader 要做的是
+# 「展平 + 加前缀 + 笛卡尔积展开」，不能 `RunSpec(**yaml)`。
+#
+# 直接映射（改这些不用改代码，但 loader 必须显式列出对应关系）：
+#
+#     stage                     -> stage
+#     chain.n_beads             -> n_beads
+#     topo.seg_len              -> topo_seg_len
+#     topo.soft_A               -> topo_soft_A       （注意加 topo_ 前缀）
+#     topo.soft_mem             -> topo_soft_mem
+#     topo.window               -> topo_window
+#     topo.rate                 -> topo_rate
+#     integrator.temperature    -> temperature       （注意去掉 integrator. 分组名）
+#     integrator.t_damp         -> t_damp
+#     integrator.timestep       -> timestep
+#     schedule.n_equil          -> n_equil
+#     schedule.n_prod           -> n_prod
+#     schedule.chunk            -> chunk
+#     schedule.dump_every       -> dump_every
+#     confinement.sphere_radius -> sphere_radius
+#
+# 需要加工才能进 RunSpec：
+#
+#     chain.init_config   只是文件名，要拼成 data_file = paths.TOPO2_INIT_DIR / 它
+#     topo.placements     **列表**，是要展开的维度：每个取值生成一个 run，
+#                         填进该 run 的 topo_placement（单数）
+#
+# **驱动层专用，RunSpec 里没有对应字段**：
+#
+#     replicas     派发多少个副本，不进 RunSpec
+#     seed_base    每个副本的 RunSpec.seed = seed_base + replica_id
+#     chain.model  选哪个链模型（build_ring 的 plain / twistable）。步骤 01 直接
+#                  读上游平衡构型、不自己建链，所以它在这里只是记录用意，
+#                  loader 应校验它 == "plain" 并据此拒绝不匹配的 init_config
+#
+# **只在 RunSpec 里、本文件不写**（用 dataclass 默认值即可）：
+#
+#     tag                      由驱动层生成，如 f"{placement}_rep{i:02d}"
+#     setup_include/ff_include 默认指向 forcefield/ 下的两个 .lam
+# ---------------------------------------------------------------------------
+
+stage: baseline_repro
+
+chain:
+  model: plain            # 无扭转，1 原子/bead
+  n_beads: 1000
+  # 上游 0.InitialConfigurations/ 下的文件名，路径由 paths.TOPO2_INIT_DIR 拼。
+  # 注意：该目录下只有这一个文件是 N=1000，其余 Equilibrated.* 全是 N=2000。
+  init_config: Eq.5_1.N1000.data
+
+topo:
+  seg_len: 50             # 50 bead ~ 360 bp
+  soft_A: 2.0             # k_BT，当前 topo 段（type 4）的软核势垒 -> 可穿
+  soft_mem: 20.0          # k_BT，刚离开的段（type 5）。**不是"段边界"** ——
+                          # 它是一次跳跃的记忆，防止刚穿完立刻穿回去
+  placements: [static, random]   # 两种都跑，用于对比弛豫快慢
+  window: behind          # 段落在锚点之前 [loc-L, loc-1]。上游 static/random 用这个
+  # 重定位是每个 chunk 掷一次骰子，不是固定间隔：
+  #   每跑完 chunk 步，以概率 topo_rate 把 topo 段挪到新位置。
+  # 平均重定位间隔 = chunk / topo_rate 步。取 1000 / 0.1 = 10^4 步。
+  rate: 0.1
+
+integrator:
+  temperature: 1.0
+  t_damp: 1.0
+  timestep: 0.01
+
+schedule:
+  n_equil: 0              # 上游有平衡段，但我们直接用它的平衡构型，不必再平衡
+  n_prod: 500000000       # 上游生产规模。实测 4586 步/秒 -> 约 30 小时/副本，
+                          # 正式跑前按计时探针裁剪
+  chunk: 1000             # 每段 run 的步数，也是掷骰子的周期
+  dump_every: 100000      # 轨迹取样间隔。结型分析够用；
+                          # 穿越检测需要更密的取样，见 docs/08-下一步.md
+
+confinement:
+  sphere_radius: null     # 步骤 01 不加约束
+
+replicas: 8               # 起步值，按计时探针和机器负载调整
+seed_base: 20260809       # 每个副本用 seed_base + replica_id，独立且可复现
+                          # （上游漏调 srand，64 个副本的 topo 位置全同，是 bug）

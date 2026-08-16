@@ -1,0 +1,46 @@
+# 项目根的 .gitignore，作用域是整个仓库。
+#
+# 原先分成根 + level1/ 两份，是因为执行步骤都埋在 level1/ 下、根这层管不到。
+# 目录扁平化之后这个理由没了，合并成一份 —— 两份同名规则互相抄写只会漂移。
+
+# 模拟输出：每个执行步骤的 outfile/ 都不进版本库
+**/outfile/*
+!**/outfile/.gitkeep
+# 例外：结果报告是人写的、几 KB，是别人看这一步产出的入口，必须进版本库。
+# 轨迹和表格仍然不进 —— 它们由 spec.json 里的参数 + seed 完全可重跑。
+!**/outfile/report.md
+# 例外二：探针脚本是**代码**，被 plan.md / report.md 逐个按路径引用 ——
+# 不进版本库的话那些引用在别人 clone 出来的仓库里全是死链接。
+# ⚠️ 目录本身必须先解除忽略，否则 git 根本不会下降进去看里面的 *.py。
+# 它们的**产出**（.log / summary.json / 轨迹 / restart）仍然不进。
+!**/outfile/probes/
+**/outfile/probes/*
+!**/outfile/probes/*.py
+**/outfile/probes/*/
+*.log
+log.lammps*
+*.aux
+
+# 第三方代码，由 tools/setup_external.sh 拉取，不进版本库
+external/*
+!external/.gitkeep
+
+# 文献 PDF：第三方版权物，几十 MB，且都能按 DOI 重新取回。
+# 清单和链接写在各步骤的 plan.md 里，那个才是要进版本库的东西。
+*/paper/*
+!*/paper/.gitkeep
+
+# JupyterLab 自动存的检查点副本（项目根和 docs/ 下都有）
+.ipynb_checkpoints/
+
+# Claude Code 的机器本地权限配置，不属于项目源码
+**/.claude/settings.local.json
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 编辑器 / 操作系统的杂物
+.DS_Store
+*.swp
+*~

@@ -1,0 +1,72 @@
+# -----------------------------------------------------------------------------
+# 力场定义：NAR 2022 的 nicked plasmid + topo II 软核段模型（无扭转）
+#
+# 直接照抄上游 topo2-lammps-implementation/1.Static/MASTERFILES/run.lam，
+# 参数一个没改，用于 步骤 01 复现。改动任何一行都会破坏复现的意义。
+#
+# 上游依据：《Dynamic and facilitated binding of topoisomerase accelerates
+# topological relaxation》，Nucleic Acids Research 50:4659 (2022)
+# 代码：https://git.ecdf.ed.ac.uk/ygutier2/topo2-lammps-implementation
+#
+# 物理映射：sigma = 2.5 nm = 7.3 bp，N=1000 bead ~ 7.2 kbp 质粒，l_p = 5 sigma
+#
+# 本文件由 driver 用 include 引入，**不含任何路径**。
+#
+# **必须在 read_data 之后 include** —— 里面的 pair_coeff 需要先知道有几种原子
+# 类型。建盒子之前的那半份设置（units / atom_style / boundary / neighbor）在
+# inputs/setup_nar2022.lam。完整顺序：
+#
+#     include setup_nar2022.lam
+#     read_data <构型>
+#     include ff_nar2022.lam        <- 本文件
+#
+# 调用方必须先定义这些变量：
+#   Temp        热浴温度（LJ 单位，上游取 1.0）
+#   tdamp       Langevin 阻尼时间（上游取 1.0）
+#   seedthermo  热浴随机数种子
+#   softA       topo 段软核势垒 / k_BT（上游取 2.0）
+#   softMem     topo 段"刚离开"记忆势垒 / k_BT（上游取 20.0，实际穿不过去）
+# -----------------------------------------------------------------------------
+
+# --- 排斥 + topo 软核 ---------------------------------------------------------
+# type 1 = 自由 DNA
+# type 4 = topo II 当前占据的段，软核 A=2，**可以被穿过**
+# type 5 = topo II **刚刚离开**的段，软核 A=20，实际穿不过去（一次跳跃的记忆）
+#
+# `*` 通配符只展开成**上三角**：LAMMPS `Pair::coeff` 的内层循环是
+# `for (j = MAX(jlo, i); j <= jhi; j++)`，所以（原子类型共 5 种）
+#   `* 4` 只写 (1,4) (2,4) (3,4) (4,4)          —— i=5 那轮 MAX(4,5)=5 > 4，被跳过
+#   `* 5` 只写 (1,5) (2,5) (3,5) (4,5) (5,5)
+# 两行触及的 pair 集合**互不相交**，因此**先后顺序无关**（实测互换后 15 个 pair
+# 的能量逐一相同）。特别注意：(4,5) 的高势垒完全来自 `* 5`，`* 4` 从不触及它。
+#
+# 净效果：type 4 对 type 1/2/3/4 都软（可穿，这正是穿越主通道 (1,4) ——
+# 自由 DNA 的 type 1 穿过 topo 抓住的 G 段），type 5 对所有类型都硬。
+# 实测 r=0.5 时 E(1-4)=E(4-4)=2.34，E(4-5)=E(1-5)=23.41 k_BT，E(1-1)=16129（LJ）。
+#
+# 真正的风险不是顺序，而是**漏写 `* 5` 那一行**：那样 (4,5) 会退回上一行的
+# lj/cut 硬核。数值上仍挡得住，但记忆势垒不再是可调的 softMem，机制与设计不符。
+pair_style      hybrid lj/cut 1.12246 soft 1.12246
+pair_modify     shift yes
+pair_coeff      * * lj/cut 1.0 1.0 1.12246
+pair_coeff      * 4 soft ${softA} 1.12246
+pair_coeff      * 5 soft ${softMem} 1.12246
+
+# --- 弯曲 --------------------------------------------------------------------
+angle_style     cosine
+angle_coeff     1 5.0
+
+# --- 键 ----------------------------------------------------------------------
+bond_style      fene
+# `special_bonds fene` == `special_bonds lj/coul 0 1 1`：**关掉成键相邻（1-2）珠子
+# 之间的 pairwise 相互作用**，1-3 / 1-4 保持全权重。
+# 原因：LAMMPS 的 FENE 势自身已内含一份排斥性 LJ（WCA），若不关掉 1-2 的 pairwise，
+# 相邻珠子之间的排斥会被重复计算一次。
+special_bonds   fene
+bond_coeff      1 30.0 1.6 1.0 1.0
+bond_coeff      2 30.0 1.6 1.0 1.0
+
+# --- 积分与热浴 ---------------------------------------------------------------
+timestep        0.01
+fix             integrate all nve
+fix             thermostat all langevin ${Temp} ${Temp} ${tdamp} ${seedthermo}

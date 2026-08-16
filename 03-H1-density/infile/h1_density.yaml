@@ -1,0 +1,142 @@
+# 步骤 03 —— 实验 1 · 密度组（假说 H1）
+#
+# 把闭环 DNA 压进不同大小的球里，测每一次链段穿越平均净制造多少个结：
+#
+#     B_topo = P_create - P_remove          分母 = 穿越事件总数
+#
+# 为什么不能只看 P_knot：软核机制的**穿越尝试率本身就随密度上升**，不除掉这一项，
+# "密度促进打结"的结论里混着平凡效应。见 docs/07 的 A2。
+#
+# ---------------------------------------------------------------------------
+# 本文件与 driver.RunSpec 的关系：**不是一一对应**，写 loader 前先看清楚。
+#
+# 本文件是**嵌套**的（按语义分组），`RunSpec` 是**扁平**的 dataclass，
+# 且本文件描述的是**一组** run，`RunSpec` 描述的是**一次** run。loader 要做的是
+# 「展平 + 加前缀 + 笛卡尔积展开」，不能 `RunSpec(**yaml)`。
+#
+# 直接映射：
+#
+#     chain.n_beads             -> n_beads
+#     topo.seg_len              -> topo_seg_len
+#     topo.soft_A               -> topo_soft_A       （注意加 topo_ 前缀）
+#     topo.soft_mem             -> topo_soft_mem
+#     topo.window               -> topo_window
+#     topo.rate                 -> topo_rate
+#     integrator.temperature    -> temperature       （注意去掉 integrator. 分组名）
+#     integrator.t_damp         -> t_damp
+#     integrator.timestep       -> timestep
+#     schedule.n_equil          -> n_equil
+#     schedule.n_prod           -> n_prod
+#     schedule.chunk            -> chunk
+#     schedule.dump_every       -> dump_every
+#     confinement.compress_steps-> compress_steps
+#     passage.every             -> passage_every
+#     passage.min_sep           -> passage_min_sep
+#     passage.frames_max        -> passage_frames_max
+#
+# 要展开的维度（**列表**，每个取值生成一组 run）：
+#
+#     confinement.sphere_radii  -> sphere_radius（单数）
+#     topo.placements           -> topo_placement（单数）
+#
+# 驱动层专用，RunSpec 里没有对应字段：
+#
+#     stage / replicas / seed_base / chain.model / chain.init_config /
+#     chain.bond_length / control.*
+# ---------------------------------------------------------------------------
+
+stage: h1_density
+replicas: 4
+seed_base: 20260812
+
+chain:
+  model: plain              # 03 不做扭转（02/04 暂缓，见 docs/07 C4）
+  n_beads: 1000
+
+  # 上游那份**已平衡**的构型（plan.md §4.2 的选项 A）。它打了 5_1 结，所以统计
+  # 必须丢掉退结瞬态 —— 01 实测 random 组半衰期约 2e6 步，burn-in 取 5e6 有余量，
+  # 而且 `--burn-in` 扫一遍就能验证结论对它不敏感。
+  #
+  # 为什么先用它而不是 null（现生成无结环，选项 C）：
+  #   1. 它构象上已经平衡，无结环还要额外的 Rouse 弛豫，而那个时标没标定过；
+  #   2. phi = 0 那个点因此可以直接跟 01 的 random 组对齐 —— 那是 plan.md §6.2
+  #      列的一条验收自检，换了起点就对不上了。
+  #
+  # `null` 这条路已经实现并验证（`build_ring.build_plain_ring` 生成环面盘绕曲线，
+  # (m,1) 环面结恒为平凡结；压缩全程硬核 WCA 不可能自穿，压完实测仍是 unknot）。
+  # **它是"到没到稳态"的交叉检验**：无结起点与 5_1 起点在同一个 phi 上应当给出
+  # 相同的 B_topo。做那个检验时把这里改成 null 再跑一个批次。
+  init_config: Eq.5_1.N1000.data
+  bond_length: 0.97         # 上游构型实测的平均键长
+
+topo:
+  seg_len: 50               # 上游 50 bead = 360 bp
+  soft_A: 2.0               # 可穿段势垒 / k_BT
+  soft_mem: 20.0            # "刚离开"段势垒 / k_BT
+  window: behind
+  rate: 0.1                 # 每周期成功跳跃的概率
+
+  # ⚠️ **只能是 random（对称规则）。** max_density 自带密度偏好，用它测 B_topo
+  # 是循环论证（计划文档三节；plan.md §4.3）。run_h1_density.py 会硬拒绝它。
+  placements: [random]
+
+confinement:
+  # 填充分数 phi = N / (8 R^3)，bead 直径 1 sigma。null = 无 confinement 基准。
+  #   null    -> 基准，等价于 01 的 random 组
+  #   29.24   -> phi = 0.005
+  #   23.21   -> phi = 0.010
+  #   20.27   -> phi = 0.015
+  #   18.42   -> phi = 0.020
+  #   16.09   -> phi = 0.030
+  #   13.57   -> phi = 0.050
+  #
+  # 🔴 **这张网格是 2026-08-13 按 B 档实测重定的，不是原来那版几何等距的表。**
+  # 旧网格 [null, 18.42, 13.57, 10.77, 8.55, 7.47]（phi 到 0.30）有两个问题：
+  #
+  # 1. **动态范围全挤在最低那两个点之间**：P_knot 从 phi=0 的 0.28 一路跳到
+  #    phi=0.02 的 0.88，再往上就饱和在 1.00，B_topo 的二值定义失去意义。
+  # 2. **phi >= 0.20 判不出型**：加了 KMT 化简之后 phi<=0.10 可测（0.05 是
+  #    0.057 s/帧、0.10 是 1.94 s/帧），但 phi>=0.20 会撞上 pythonknot 的 i64
+  #    系数溢出 —— 那是库的数值上限，不是性能问题。
+  #
+  # 所以网格压到 [0, 0.05] 并加密，把 P_knot 从 0.28 到接近 1 的整个过渡区
+  # 用 6 个点铺开。更高的 phi 仍值得跑，但只报 <|Wr|> 与事件率。
+  sphere_radii: [null, 29.24, 23.21, 20.27, 18.42, 16.09, 13.57]
+
+  # 半径从"包住整条链"线性收缩到目标值的步数。实测：从 N=1000 的大圆
+  # （max|r| = 154.5）压到 R=13.57，10^5 步够用（105 s），Rg 收到 9.35。
+  compress_steps: 100000
+
+integrator:
+  temperature: 1.0
+  t_damp: 1.0
+  timestep: 0.01
+
+schedule:
+  n_equil: 200000           # 压缩之后、开始统计之前的松弛。不进轨迹也不进统计
+  n_prod: 10000000
+  chunk: 1000               # 每段 run 的步数 = 上游的 Dt，也是 topo 重定位周期
+  dump_every: 100000        # 稀疏轨迹，只用来看结型序列与 R_g
+
+passage:
+  # ⚠️ 生产间隔定在 10 步。01 标定的检出率：10 步 1.00，20 步 0.95，50 步 0.68，
+  # 100 步 0.58。放粗会漏掉"一个间隔里挤了两次穿越"的那些，而那正是相关性最强、
+  # 最可能改变结型的一批，漏掉不是无偏损失。
+  #
+  # 按 10 步**落盘**是 1.6 TB/副本，所以检测在 driver 进程内做，只写事件。
+  every: 10
+  min_sep: 3                # 沿链最小键间隔，排除局部弯曲造成的假交叉
+  frames_max: 200000        # "事件相邻构型"的上限（12 KB/帧），存满即停并记录截断步
+
+control:
+  # 无 topo 段的对照跑：全链硬核 WCA，物理上不可能穿越，所以 B_topo 必须为 0。
+  # **这是全步骤最重要的一条自检**（plan.md §6.1 第 1 条）。
+  #
+  # 走的是与生产跑完全相同的检测代码路径与键对集合（同样的名义段、同样的
+  # mode="any"），只是力场全硬。这比 mode="all" 扫全部键对更贴合要检验的东西，
+  # 而且跑得动（mode="all" 实测 19 ms/次，10^7 步要 5.3 小时**只做检测**）。
+  #
+  # 挑本网格里最挤的和无约束这两个：最挤的近距离接触最多、最容易逼出假阳性；
+  # 无约束的用来跟 01 对齐。
+  radii: [null, 13.57]
+  replicas: 1

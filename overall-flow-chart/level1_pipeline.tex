@@ -1,0 +1,260 @@
+% =============================================================================
+% TopoLock Level 1 全流程图
+%
+% 编译（必须 xelatex —— 中文，pdflatex 不行）：
+%   source ~/opt/texlive/env.sh
+%   xelatex -interaction=nonstopmode level1_pipeline.tex
+%
+% 字体：ctex fontset=fandol，随 TeX Live 装，不依赖系统字体。
+%      不要改 fontset=ubuntu/windows —— 本机缺 AR PL KaitiM GB。
+%
+% 设计约束：图内不用括号做解释，不出现成段文字，语义靠示意图与配色承担。
+% =============================================================================
+\documentclass[border=8pt]{standalone}
+
+\usepackage[fontset=fandol]{ctex}
+\usepackage{tikz}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{positioning,fit,backgrounds,arrows.meta,calc}
+
+% --- 低饱和配色 -------------------------------------------------------------
+\definecolor{doneFill}{HTML}{DCEAE1}
+\definecolor{doneEdge}{HTML}{5B8C74}
+\definecolor{mainFill}{HTML}{C9DDF0}
+\definecolor{mainEdge}{HTML}{3D6FA5}
+\definecolor{pauseFill}{HTML}{ECECEC}
+\definecolor{pauseEdge}{HTML}{9A9A9A}
+\definecolor{todoFill}{HTML}{F6F2E8}
+\definecolor{todoEdge}{HTML}{BFAE86}
+\definecolor{dataFill}{HTML}{F0EAF2}
+\definecolor{dataEdge}{HTML}{8A7796}
+\definecolor{outFill}{HTML}{FBE8DE}
+\definecolor{outEdge}{HTML}{C4785A}
+\definecolor{grpEdge}{HTML}{C9C9C9}
+\definecolor{textDark}{HTML}{2B2B2B}
+\definecolor{textLight}{HTML}{6E6E6E}
+\definecolor{dnaBlue}{HTML}{3D6FA5}
+\definecolor{dnaGray}{HTML}{9A9A9A}
+\definecolor{topoOr}{HTML}{C4785A}
+
+% --- 样式 -------------------------------------------------------------------
+\tikzset{
+  base/.style={rounded corners=3pt, draw, line width=0.9pt, align=center,
+    inner sep=4pt, text=textDark, font=\sffamily\small,
+    minimum height=0.95cm, minimum width=2.5cm},
+  done/.style ={base, fill=doneFill,  draw=doneEdge},
+  main/.style ={base, fill=mainFill,  draw=mainEdge, line width=1.6pt},
+  pause/.style={base, fill=pauseFill, draw=pauseEdge, dashed, text=textLight},
+  todo/.style ={base, fill=todoFill,  draw=todoEdge, densely dotted},
+  data/.style ={base, fill=dataFill,  draw=dataEdge, minimum width=2.3cm,
+                minimum height=0.9cm, font=\sffamily\footnotesize},
+  outbox/.style={base, fill=outFill,  draw=outEdge},
+  tag/.style  ={base, fill=white, draw=dataEdge, line width=0.7pt,
+                font=\sffamily\scriptsize, minimum width=1.9cm, minimum height=0.5cm},
+  grp/.style  ={rounded corners=5pt, draw=grpEdge, fill=white,
+                line width=0.8pt, inner sep=10pt},
+  sub/.style  ={font=\sffamily\scriptsize\color{textLight}},
+  ttl/.style  ={font=\sffamily\bfseries\small\color{textDark}},
+  ar/.style   ={-{Stealth[length=4pt,width=3.5pt]}, line width=0.9pt, draw=textDark!70},
+  arw/.style  ={-{Stealth[length=4pt,width=3.5pt]}, line width=0.9pt,
+                draw=pauseEdge, dashed},
+  lnk/.style  ={densely dotted, line width=0.8pt, draw=textLight},
+}
+\newcommand{\badge}[1]{{\scriptsize\sffamily\color{textLight}#1}}
+
+% =============================================================================
+% 示意图宏 —— 每个约 1 cm 见方，用来替代文字解释
+% =============================================================================
+
+% 闭环 DNA
+\newcommand{\iconRing}[2]{\begin{scope}[shift={#1}]
+  \draw[line width=1.3pt, #2] (0,0) circle (0.36);
+\end{scope}}
+
+% 球形 confinement 里的压实链
+\newcommand{\iconCage}[2]{\begin{scope}[shift={#1}]
+  \draw[dashed, line width=0.7pt, dnaGray] (0,0) circle (0.5);
+  \draw[line width=1.1pt, #2, smooth] plot coordinates
+    {(-0.26,0.06) (-0.08,0.29) (0.19,0.20) (0.28,-0.06) (0.08,-0.27)
+     (-0.19,-0.25) (-0.29,-0.04) (-0.10,0.12) (0.12,0.05)};
+\end{scope}}
+
+% 超螺旋 / plectoneme
+\newcommand{\iconTwist}[2]{\begin{scope}[shift={#1}]
+  \draw[line width=1.2pt, #2] plot[variable=\x, domain=-0.62:0.62, samples=60]
+    ({\x}, {0.26*sin(480*\x)});
+  \draw[line width=3.2pt, white] plot[variable=\x, domain=-0.62:0.62, samples=60]
+    ({\x}, {-0.26*sin(480*\x)});
+  \draw[line width=1.2pt, #2] plot[variable=\x, domain=-0.62:0.62, samples=60]
+    ({\x}, {-0.26*sin(480*\x)});
+\end{scope}}
+
+% 带夹角的链段交叉 —— 几何选择性
+\newcommand{\iconCross}[2]{\begin{scope}[shift={#1}]
+  \draw[line width=1.2pt, #2] (-0.45,-0.20) -- (0.45,0.20);
+  \draw[line width=3.2pt, white]  (-0.24,0.42) -- (0.24,-0.42);
+  \draw[line width=1.2pt, #2] (-0.24,0.42) -- (0.24,-0.42);
+  \draw[line width=0.6pt, dnaGray] (0.20,0.09) arc (24:-60:0.24);
+\end{scope}}
+
+% 二维扫描网格
+\newcommand{\iconGrid}[2]{\begin{scope}[shift={#1}]
+  \draw[-{Stealth[length=3pt]}, line width=0.7pt, dnaGray] (-0.42,-0.42) -- (0.48,-0.42);
+  \draw[-{Stealth[length=3pt]}, line width=0.7pt, dnaGray] (-0.42,-0.42) -- (-0.42,0.48);
+  \foreach \i in {0,1,2} \foreach \j in {0,1,2}
+    \fill[#2] (-0.22+0.22*\i, -0.22+0.22*\j) circle (0.052);
+\end{scope}}
+
+% strand passage —— 自由链穿过 topo 抓住的软核段
+\newcommand{\iconPassage}[1]{\begin{scope}[shift={#1}]
+  \draw[line width=3.4pt, topoOr, line cap=round] (-0.58,0.04) -- (0.58,0.04);
+  \draw[line width=4.6pt, white] (-0.26,0.56) -- (0.20,-0.30);
+  \draw[-{Stealth[length=5pt,width=4.5pt]}, line width=1.4pt, dnaBlue]
+    (-0.26,0.56) -- (0.28,-0.58);
+\end{scope}}
+
+% 三叶结 —— 分三段画，后画的压住先画的，形成上下压关系
+\newcommand{\iconTrefoil}[2]{\begin{scope}[shift={#1}, scale=0.135]
+  \foreach \a/\b in {0/128, 118/248, 238/368}{
+    \draw[line width=3.6pt, white] plot[variable=\t, domain=\a:\b, samples=44, smooth]
+      ({sin(\t)+2*sin(2*\t)}, {cos(\t)-2*cos(2*\t)});
+    \draw[line width=1.5pt, #2] plot[variable=\t, domain=\a:\b, samples=44, smooth]
+      ({sin(\t)+2*sin(2*\t)}, {cos(\t)-2*cos(2*\t)});}
+\end{scope}}
+
+% 拓扑弛豫：打结 -> 解结
+\newcommand{\iconDecay}[2]{\begin{scope}[shift={#1}]
+  \begin{scope}[shift={(-0.52,0)}, scale=0.085]
+    \foreach \a/\b in {0/128, 118/248, 238/368}{
+      \draw[line width=5pt, white] plot[variable=\t, domain=\a:\b, samples=40, smooth]
+        ({sin(\t)+2*sin(2*\t)}, {cos(\t)-2*cos(2*\t)});
+      \draw[line width=2pt, #2] plot[variable=\t, domain=\a:\b, samples=40, smooth]
+        ({sin(\t)+2*sin(2*\t)}, {cos(\t)-2*cos(2*\t)});}
+  \end{scope}
+  \draw[-{Stealth[length=3.5pt]}, line width=0.8pt, dnaGray] (-0.10,0) -- (0.16,0);
+  \draw[line width=1.3pt, #2] (0.52,0) circle (0.26);
+\end{scope}}
+
+% 环挤出
+\newcommand{\iconExtrude}[2]{\begin{scope}[shift={#1}]
+  \draw[line width=1.2pt, #2] (-0.55,-0.22) -- (-0.18,-0.22);
+  \draw[line width=1.2pt, #2] (0.18,-0.22) -- (0.55,-0.22);
+  \draw[line width=1.2pt, #2] (-0.18,-0.22)
+    .. controls (-0.34,0.40) and (0.34,0.40) .. (0.18,-0.22);
+  \draw[-{Stealth[length=3pt]}, line width=0.7pt, dnaGray] (-0.12,-0.40) -- (-0.42,-0.40);
+  \draw[-{Stealth[length=3pt]}, line width=0.7pt, dnaGray] (0.12,-0.40) -- (0.42,-0.40);
+\end{scope}}
+
+\begin{document}
+\begin{tikzpicture}
+
+% =====================  上层：步骤流水线  ====================================
+
+\node[done] (s01) at (0, 1.25) {\textbf{01} 基线复现\\[1pt]\badge{已完成}};
+\node[sub, below=2pt of s01] {复现 NAR 2022};
+\iconDecay{(0, 2.75)}{doneEdge}
+
+\node[pause] (s02) at (0,-1.75) {\textbf{02} 扭转标定\\[1pt]\badge{本阶段不做}};
+\node[sub, below=2pt of s02] {Brackley Model 1};
+\iconTwist{(0,-0.35)}{pauseEdge}
+
+% --- 实验 1 的四个假说 ---
+\iconCage{(4.7, 2.30)}{mainEdge}
+\node[main] (h1) at (4.7, 1.25) {\textbf{03} H1 密度\\[1pt]\badge{已出主曲线}};
+\node[sub, below=2pt of h1] {压实程度扫描};
+
+\iconCross{(8.3, 2.30)}{todoEdge}
+\node[todo] (h2) at (8.3, 1.25) {\textbf{05} H2 几何\\[1pt]\badge{未启动}};
+\node[sub, below=2pt of h2] {交叉角选择性};
+
+\iconTwist{(4.7,-0.70)}{pauseEdge}
+\node[pause] (h3) at (4.7,-1.75) {\textbf{04} H3 扭转\\[1pt]\badge{本阶段不做}};
+\node[sub, below=2pt of h3] {注入 $\Delta Lk$};
+
+\iconGrid{(8.3,-0.70)}{todoEdge}
+\node[todo] (h4) at (8.3,-1.75) {\textbf{06} H4 组合\\[1pt]\badge{未启动}};
+\node[sub, below=2pt of h4] {二维扫描};
+
+\begin{scope}[on background layer]
+  \node[grp, fit={(h1)(h2)(h3)(h4)(4.7,2.85)(8.3,-2.45)},
+        label={[ttl]above:实验 1 · 四个机制假说}] (exp1) {};
+\end{scope}
+
+\node[done] (s07) at (12.2, 1.25) {\textbf{07} 跨步骤分析\\[1pt]\badge{待开始}};
+\node[sub, below=2pt of s07] {跨批次判读与拟合};
+
+\node[outbox] (s08) at (12.2,-1.75) {\textbf{08} 最终结果\\[1pt]\badge{待开始}};
+\node[sub, below=2pt of s08] {图表与报告};
+
+\node[outbox, minimum width=3.3cm] (kn) at (16.8, 1.25)
+  {$k_\mathrm{knot}(\rho,\ \tau_\mathrm{res})$\\[1pt]\badge{经验速率公式}};
+
+\node[outbox, minimum width=3.3cm] (l2) at (16.8,-1.75)
+  {\textbf{Level 2}\\[1pt]\badge{环挤出}};
+\iconExtrude{(16.8,-3.05)}{outEdge}
+
+% --- 上层箭头 ---
+\draw[ar]  (s01.east) -- ++(0.5,0) |- (h1.west);
+\draw[arw] (s02.east) -- ++(0.5,0) |- (h3.west);
+\draw[ar]  (h1.east)  -- (h2.west);
+\draw[arw] (h3.east)  -- (h4.west);
+\draw[arw] ([xshift=0.95cm]h2.south) -- ([xshift=0.95cm]h4.north);
+\draw[ar]  (exp1.east) -- ++(0.45,0) |- (s07.west);
+\draw[ar]  (s07.south) -- (s08.north);
+\draw[ar]  (s07.east)  -- (kn.west);
+\draw[ar]  (kn.south)  -- (l2.north);
+
+% =====================  下层：单次运行的数据流  ==============================
+
+\def\dy{-6.6}
+
+\iconRing{(0,\dy+1.15)}{dataEdge}
+\node[data] (d0) at (0,\dy) {初始构型\\\scriptsize 闭环 $N{=}1000$};
+
+\node[data] (d1) at (3.0,\dy) {LAMMPS MD\\\scriptsize 常驻实例};
+
+\iconPassage{(6.1,\dy+1.15)}
+\node[data] (d2) at (6.1,\dy) {topo 段重定位\\\scriptsize 软核势，可穿};
+
+\node[data] (d3) at (9.2,\dy) {进程内穿越检测\\\scriptsize 每 10 步};
+
+\iconTrefoil{(12.3,\dy+1.15)}{dataEdge}
+\node[data] (d4) at (12.3,\dy) {结型判定\\\scriptsize 双实现交叉验证};
+
+\node[data, minimum width=2.8cm] (d5) at (15.9,\dy)
+  {$B_\mathrm{topo}=P_\mathrm{create}-P_\mathrm{remove}$};
+
+\node[tag] (k1) at (11.15,\dy-1.30) {KymoKnot};
+\node[tag] (k2) at (13.45,\dy-1.30) {pythonknot};
+\draw[lnk] (k1.north) -- (k1.north |- d4.south);
+\draw[lnk] (k2.north) -- (k2.north |- d4.south);
+
+\foreach \a/\b in {d0/d1, d1/d2, d2/d3, d3/d4, d4/d5} \draw[ar] (\a) -- (\b);
+
+\draw[ar] (d2.south) -- ++(0,-0.72) -| (d1.south)
+  node[sub, pos=0.25, below] {主循环};
+
+\begin{scope}[on background layer]
+  \node[grp, fit={(d0)(d5)(k1)(k2)(0,\dy+1.75)},
+        label={[ttl]above left:每个模拟步骤内部的数据流}] (dflow) {};
+\end{scope}
+
+\draw[lnk, line width=1pt] (exp1.south) -- ++(0,-0.95);
+
+% B_topo 逐批次汇总回 07，走 08 与 Level 2 之间的空走廊
+\draw[ar, rounded corners=4pt]
+  ([xshift=-1.2cm]d5.north) -- ++(0,5.35) -- (13.45,-0.35) -- (s07.south east)
+  node[sub, pos=0.45, above right=-2pt and 1pt] {逐批次汇总};
+
+% =====================  图例  ===============================================
+\node[base, fill=doneFill, draw=doneEdge, minimum width=1.4cm,
+      minimum height=0.44cm, font=\sffamily\scriptsize] (lg1) at (5.4,-9.55) {已完成};
+\node[base, fill=mainFill, draw=mainEdge, line width=1.4pt, minimum width=1.4cm,
+      minimum height=0.44cm, font=\sffamily\scriptsize, right=5pt of lg1] (lg2) {主线};
+\node[base, fill=pauseFill, draw=pauseEdge, dashed, minimum width=2.0cm,
+      minimum height=0.44cm, font=\sffamily\scriptsize, right=5pt of lg2] (lg3) {本阶段不做};
+\node[base, fill=todoFill, draw=todoEdge, densely dotted, minimum width=1.6cm,
+      minimum height=0.44cm, font=\sffamily\scriptsize, right=5pt of lg3] (lg4) {未启动};
+
+\end{tikzpicture}
+\end{document}
