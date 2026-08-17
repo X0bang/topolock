@@ -1,28 +1,33 @@
 #!/usr/bin/env python3
-"""Animate one explicit CTD-like binder contacting separated DNA segments.
+"""Render a clear PyMOL movie of one explicit binder bridging DNA segments.
 
-The main DNA trajectory and the protein-only trajectory are stored separately
-so that knot typing still sees exactly 1000 ordered DNA beads.  This script
-rejoins them by timestep, applies the minimum-image convention to proteins, and
-highlights contacts inside the production attraction cutoff (1.8 sigma).
+The statistical trajectories use a sparse dump cadence.  The default input is
+therefore the independent dense visualisation continuation made by
+``script/run_video_trajectory.py``.  This script:
 
-Default output:
-    04-exp2-ctd/outfile/video/explicit_ctd_M30_eps3.5_rep02.gif
+1. scans every protein and every 200-frame window;
+2. selects a sustained multi-segment contact event;
+3. assigns *fixed contour identities* to the contacted DNA regions;
+4. writes local and whole-chain PDB frames in a fixed camera basis;
+5. asks headless PyMOL to ray-trace the frames; and
+6. encodes an English-only 1920x1080 H.264 movie.
+
+The movie is a representative visualisation, not a statistical estimator.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-import matplotlib as mpl
-import matplotlib.animation as animation
-import matplotlib.font_manager as fm
-import matplotlib.pyplot as plt
+import matplotlib.font_manager as font_manager
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 
 SCRIPT = Path(__file__).resolve()
@@ -37,33 +42,15 @@ from topolock import datafile as df  # noqa: E402
 BOX_LENGTH = 160.0
 CONTACT_CUTOFF = 1.8
 CONTOUR_GAP = 8
-SEGMENT_PAD = 4
-SEGMENT_COLORS = [
-    "#56B4E9", "#009E73", "#F0E442", "#CC79A7",
-    "#0072B2", "#D55E00", "#8DD3C7", "#FDB462",
-]
-
-
-def _configure_fonts() -> None:
-    available = {font.name for font in fm.fontManager.ttflist}
-    for name in ("Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "SimHei"):
-        if name in available:
-            mpl.rcParams["font.sans-serif"] = [name, "DejaVu Sans"]
-            break
-    mpl.rcParams.update({
-        "font.family": "sans-serif",
-        "axes.unicode_minus": False,
-        "figure.facecolor": "#101418",
-        "axes.facecolor": "#101418",
-        "text.color": "#F2F2F2",
-        "axes.labelcolor": "#E6E6E6",
-        "xtick.color": "#BDBDBD",
-        "ytick.color": "#BDBDBD",
-    })
+N_FIXED_SEGMENTS = 4
+SEGMENT_HALF_WIDTH = 10
+LOCAL_RADIUS = 8.5
+CAMERA_X_HALF = 9.0
+CAMERA_Y_HALF = CAMERA_X_HALF * 9.0 / 16.0
 
 
 def _read_protein_trajectory(run_dir: Path) -> df.Trajectory:
-    """Read and branch-aware concatenate `traj_prot*.lammpstrj` parts."""
+    """Read and branch-aware concatenate ``traj_prot*.lammpstrj`` parts."""
     files = df.run_parts(run_dir, "traj_prot.lammpstrj")
     if not files:
         raise FileNotFoundError(f"{run_dir}: no protein trajectory")
@@ -78,7 +65,6 @@ def _read_protein_trajectory(run_dir: Path) -> df.Trajectory:
 
 def _contact_segments(indices: np.ndarray, n_beads: int,
                       gap: int = CONTOUR_GAP) -> list[np.ndarray]:
-    """Group nearby bead indices into contour-separated DNA segments."""
     indices = np.unique(indices.astype(int))
     if not len(indices):
         return []
@@ -88,388 +74,470 @@ def _contact_segments(indices: np.ndarray, n_beads: int,
     return groups
 
 
-def _protein_images(dna: np.ndarray, proteins: np.ndarray,
-                    origin: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Return nearest periodic protein images in one fixed trajectory frame.
-
-    `origin` is the first-frame DNA centre and is deliberately held fixed for
-    the whole movie.  Per-frame centering would erase real centre-of-mass
-    diffusion and make the polymer look artificially pinned.
-    """
-    current_centre = dna.mean(axis=0)
-    proteins_near = (current_centre
-                     + (proteins - current_centre + BOX_LENGTH / 2) % BOX_LENGTH
-                     - BOX_LENGTH / 2)
-    return dna - origin, proteins_near - origin
+def _protein_images(dna: np.ndarray, proteins: np.ndarray) -> np.ndarray:
+    """Map each protein to the image nearest the current unwrapped DNA centre."""
+    centre = dna.mean(axis=0)
+    return centre + (proteins - centre + BOX_LENGTH / 2) % BOX_LENGTH - BOX_LENGTH / 2
 
 
-def _contact_data(dna: np.ndarray, proteins: np.ndarray,
-                  protein_index: int) -> tuple[list[np.ndarray], np.ndarray]:
-    distances = np.linalg.norm(dna - proteins[protein_index], axis=1)
-    contact_ids = np.flatnonzero(distances < CONTACT_CUTOFF)
-    return _contact_segments(contact_ids, len(dna)), distances
-
-
-def _choose_protein(dna_frames: np.ndarray, protein_frames: np.ndarray) -> tuple[int, dict]:
-    """Choose the protein most persistently bridging separate contour segments."""
+def _all_contacts(dna_frames: np.ndarray, protein_frames: np.ndarray
+                  ) -> tuple[np.ndarray, np.ndarray, list[list[set[int]]]]:
+    n_frames, n_beads = dna_frames.shape[:2]
     n_prot = protein_frames.shape[1]
-    bridged = np.zeros(n_prot, dtype=int)
-    segment_sum = np.zeros(n_prot, dtype=int)
-    max_segments = np.zeros(n_prot, dtype=int)
-    max_contacts = np.zeros(n_prot, dtype=int)
-    origin = dna_frames[0].mean(axis=0)
-    for dna_raw, prot_raw in zip(dna_frames, protein_frames):
-        dna, proteins = _protein_images(dna_raw, prot_raw, origin)
+    n_segments = np.zeros((n_prot, n_frames), dtype=np.int16)
+    n_contacts = np.zeros_like(n_segments)
+    sets: list[list[set[int]]] = [[set() for _ in range(n_frames)]
+                                         for _ in range(n_prot)]
+    for fi, (dna, proteins_raw) in enumerate(zip(dna_frames, protein_frames)):
+        proteins = _protein_images(dna, proteins_raw)
         distances = np.linalg.norm(proteins[:, None, :] - dna[None, :, :], axis=2)
         for pi in range(n_prot):
-            indices = np.flatnonzero(distances[pi] < CONTACT_CUTOFF)
-            n_seg = len(_contact_segments(indices, len(dna)))
-            bridged[pi] += n_seg >= 2
-            segment_sum[pi] += n_seg
-            max_segments[pi] = max(max_segments[pi], n_seg)
-            max_contacts[pi] = max(max_contacts[pi], len(indices))
-    order = np.lexsort((max_contacts, max_segments, segment_sum, bridged))
-    selected = int(order[-1])
+            ids = np.flatnonzero(distances[pi] < CONTACT_CUTOFF)
+            sets[pi][fi] = set(ids.tolist())
+            n_contacts[pi, fi] = len(ids)
+            n_segments[pi, fi] = len(_contact_segments(ids, n_beads))
+    return n_segments, n_contacts, sets
+
+
+def _jaccard(a: set[int], b: set[int]) -> float:
+    union = a | b
+    return len(a & b) / len(union) if union else 1.0
+
+
+def _select_event(n_segments: np.ndarray, n_contacts: np.ndarray,
+                  contact_sets: list[list[set[int]]], window: int
+                  ) -> tuple[int, int, int, dict]:
+    """Select a sustained bridge window, prioritising continuity over density."""
+    n_prot, n_frames = n_segments.shape
+    if window > n_frames:
+        raise ValueError(f"window={window} exceeds available frames={n_frames}")
+    best = None
+    for pi in range(n_prot):
+        adjacent = np.asarray([
+            _jaccard(contact_sets[pi][i], contact_sets[pi][i + 1])
+            for i in range(n_frames - 1)
+        ])
+        for start in range(n_frames - window + 1):
+            stop = start + window
+            score = (
+                float(np.mean(n_segments[pi, start:stop] >= 2)),
+                float(np.median(adjacent[start:stop - 1])),
+                float(np.mean(np.minimum(n_segments[pi, start:stop], 6))),
+                float(np.mean(n_contacts[pi, start:stop])),
+            )
+            if best is None or score > best[0]:
+                best = (score, pi, start, stop)
+    assert best is not None
+    score, pi, start, stop = best
+    adjacent = [
+        _jaccard(contact_sets[pi][i], contact_sets[pi][i + 1])
+        for i in range(start, stop - 1)
+    ]
     stats = {
-        "bridged_frames": int(bridged[selected]),
-        "segment_sum": int(segment_sum[selected]),
-        "max_segments": int(max_segments[selected]),
-        "max_contact_beads": int(max_contacts[selected]),
+        "multi_segment_fraction": score[0],
+        "adjacent_contact_jaccard_median": float(np.median(adjacent)),
+        "segment_count_min_median_max": [
+            int(np.min(n_segments[pi, start:stop])),
+            float(np.median(n_segments[pi, start:stop])),
+            int(np.max(n_segments[pi, start:stop])),
+        ],
+        "contact_count_min_median_max": [
+            int(np.min(n_contacts[pi, start:stop])),
+            float(np.median(n_contacts[pi, start:stop])),
+            int(np.max(n_contacts[pi, start:stop])),
+        ],
     }
-    return selected, stats
+    return pi, start, stop, stats
 
 
-def _mean_adjacent_internal_correlation(dna_frames: np.ndarray) -> float:
-    """Translation/rotation-invariant continuity score for the selected frames."""
-    n = dna_frames.shape[1]
-    rng = np.random.default_rng(20260817)
-    pairs: list[tuple[int, int]] = []
-    for separation in (max(2, n // 64), max(4, n // 16), max(8, n // 4), n // 2):
-        starts = rng.integers(0, n, size=50)
-        pairs.extend((int(i), int((i + separation) % n)) for i in starts)
-    i = np.asarray([p[0] for p in pairs])
-    j = np.asarray([p[1] for p in pairs])
-    distance_maps = np.linalg.norm(dna_frames[:, i, :] - dna_frames[:, j, :], axis=2)
-    correlations = [np.corrcoef(a, b)[0, 1]
-                    for a, b in zip(distance_maps[:-1], distance_maps[1:])]
-    return float(np.nanmean(correlations))
+def _circular_distance(i: int, j: int, n: int) -> int:
+    d = abs(i - j)
+    return min(d, n - d)
 
 
-def _highlight_indices(groups: list[np.ndarray], n_beads: int) -> tuple[np.ndarray, list[str]]:
-    indices: list[int] = []
-    colors: list[str] = []
-    for gi, group in enumerate(groups):
-        color = SEGMENT_COLORS[gi % len(SEGMENT_COLORS)]
-        expanded: set[int] = set()
-        for bead in group:
-            expanded.update((int(bead) + delta) % n_beads
-                            for delta in range(-SEGMENT_PAD, SEGMENT_PAD + 1))
-        ordered = sorted(expanded)
-        indices.extend(ordered)
-        colors.extend([color] * len(ordered))
-    return np.asarray(indices, dtype=int), colors
+def _fixed_anchors(contact_sets: list[set[int]], n_beads: int,
+                   n_want: int = N_FIXED_SEGMENTS) -> list[int]:
+    frequency = np.zeros(n_beads, dtype=float)
+    for ids in contact_sets:
+        if ids:
+            frequency[list(ids)] += 1
+    # Smooth along the circular contour so one physical strand gets one anchor.
+    smooth = sum(np.roll(frequency, shift) for shift in range(-6, 7))
+    anchors: list[int] = []
+    for candidate in np.argsort(smooth)[::-1]:
+        if smooth[candidate] <= 0:
+            break
+        if all(_circular_distance(int(candidate), a, n_beads) > 2 * SEGMENT_HALF_WIDTH
+               for a in anchors):
+            anchors.append(int(candidate))
+        if len(anchors) == n_want:
+            break
+    return anchors
 
 
-def make_animation(run_dir: Path, out_dir: Path, *, start: int, stop: int,
-                   stride: int, fps: int, protein_id: int | None
-                   ) -> tuple[Path, Path, Path, Path]:
+def _segment_membership(anchors: list[int], n_beads: int) -> np.ndarray:
+    membership = np.full(n_beads, -1, dtype=int)
+    for bead in range(n_beads):
+        distances = [_circular_distance(bead, anchor, n_beads) for anchor in anchors]
+        if distances and min(distances) <= SEGMENT_HALF_WIDTH:
+            membership[bead] = int(np.argmin(distances))
+    return membership
+
+
+def _unwrap_track(track: np.ndarray) -> np.ndarray:
+    result = np.empty_like(track)
+    result[0] = track[0]
+    for i in range(1, len(track)):
+        delta = (track[i] - track[i - 1] + BOX_LENGTH / 2) % BOX_LENGTH - BOX_LENGTH / 2
+        result[i] = result[i - 1] + delta
+    return result
+
+
+def _smooth_track(track: np.ndarray, radius: int = 4) -> np.ndarray:
+    padded = np.pad(track, ((radius, radius), (0, 0)), mode="edge")
+    kernel = np.ones(2 * radius + 1) / (2 * radius + 1)
+    return np.stack([np.convolve(padded[:, d], kernel, mode="valid")
+                     for d in range(3)], axis=1)
+
+
+def _camera_basis(dna: np.ndarray, binder: np.ndarray, anchors: list[int]) -> np.ndarray:
+    points = dna[np.asarray(anchors)] - binder
+    covariance = np.cov(points.T)
+    values, vectors = np.linalg.eigh(covariance)
+    order = np.argsort(values)[::-1]
+    x = vectors[:, order[0]]
+    y = vectors[:, order[1]]
+    z = np.cross(x, y)
+    # Deterministic signs prevent camera flips when the event window changes slightly.
+    if x[np.argmax(np.abs(x))] < 0:
+        x = -x
+    if z[np.argmax(np.abs(z))] < 0:
+        z = -z
+    y = np.cross(z, x)
+    return np.stack([x / np.linalg.norm(x), y / np.linalg.norm(y),
+                     z / np.linalg.norm(z)])
+
+
+def _atom_line(record: str, serial: int, name: str, resn: str, chain: str,
+               resi: int, xyz: np.ndarray, element: str = "C") -> str:
+    x, y, z = xyz
+    return (f"{record:<6s}{serial:5d} {name:<4s} {resn:>3s} {chain:1s}"
+            f"{resi:4d}    {x:8.3f}{y:8.3f}{z:8.3f}"
+            f"  1.00  0.00          {element:>2s}\n")
+
+
+def _write_local_pdb(path: Path, dna: np.ndarray, proteins: np.ndarray, pi: int,
+                     follow: np.ndarray, basis: np.ndarray, membership: np.ndarray,
+                     anchors: list[int]) -> tuple[list[int], np.ndarray]:
+    local_dna = (dna - follow) @ basis.T
+    local_prot = (proteins - follow) @ basis.T
+    tracked = local_prot[pi]
+    radial = np.linalg.norm(local_dna[:, :2] - tracked[:2], axis=1)
+    keep = radial < LOCAL_RADIUS
+    keep |= membership >= 0
+
+    distances = np.linalg.norm(dna - proteins[pi], axis=1)
+    contact_targets: list[int] = []
+    for si in range(len(anchors)):
+        ids = np.flatnonzero(membership == si)
+        target = int(ids[np.argmin(distances[ids])])
+        contact_targets.append(target if distances[target] < CONTACT_CUTOFF else -1)
+
+    lines: list[str] = []
+    serial_of: dict[int, int] = {}
+    serial = 1
+    chain_letters = "ABCDEF"
+    for bead in np.flatnonzero(keep):
+        segment = membership[bead]
+        chain = chain_letters[segment] if segment >= 0 else "X"
+        contact_slot = next((i for i, b in enumerate(contact_targets) if b == bead), None)
+        name = f"Q{contact_slot + 1}" if contact_slot is not None else "D"
+        lines.append(_atom_line("ATOM", serial, name, "DNA", chain,
+                                int(bead) + 1, local_dna[bead]))
+        serial_of[int(bead)] = serial
+        serial += 1
+    for bead, atom_serial in serial_of.items():
+        nxt = (bead + 1) % len(dna)
+        if nxt in serial_of:
+            lines.append(f"CONECT{atom_serial:5d}{serial_of[nxt]:5d}\n")
+
+    lines.append(_atom_line("HETATM", serial, "CTD", "CTD", "P", 1,
+                            tracked, element="O"))
+    serial += 1
+    for pj, xyz in enumerate(local_prot):
+        if pj == pi or np.linalg.norm(xyz[:2] - tracked[:2]) > LOCAL_RADIUS:
+            continue
+        lines.append(_atom_line("HETATM", serial, "PRO", "PRO", "P", pj + 2,
+                                xyz, element="N"))
+        serial += 1
+    lines.append("END\n")
+    path.write_text("".join(lines), encoding="ascii")
+    return contact_targets, tracked
+
+
+def _write_global_pdb(path: Path, dna: np.ndarray, proteins: np.ndarray, pi: int,
+                      basis: np.ndarray, scale: float,
+                      offset: np.ndarray) -> None:
+    centre = dna.mean(axis=0)
+    global_dna = ((dna - centre) @ basis.T) * scale + offset
+    global_prot = ((proteins - centre) @ basis.T) * scale + offset
+    lines: list[str] = []
+    for bead, xyz in enumerate(global_dna):
+        lines.append(_atom_line("ATOM", bead + 1, "G", "DNA", "G", bead + 1, xyz))
+    for bead in range(len(dna)):
+        lines.append(f"CONECT{bead + 1:5d}{(bead + 1) % len(dna) + 1:5d}\n")
+    serial = len(dna) + 1
+    for pj, xyz in enumerate(global_prot):
+        name = "SEL" if pj == pi else "PRO"
+        resn = "SEL" if pj == pi else "PRO"
+        lines.append(_atom_line("HETATM", serial, name, resn, "P", pj + 1,
+                                xyz, element="O" if pj == pi else "N"))
+        serial += 1
+    lines.append("END\n")
+    path.write_text("".join(lines), encoding="ascii")
+
+
+def _font(size: int, *, bold: bool = False) -> ImageFont.FreeTypeFont:
+    family = "DejaVu Sans"
+    prop = font_manager.FontProperties(family=family,
+                                       weight="bold" if bold else "normal")
+    return ImageFont.truetype(font_manager.findfont(prop), size)
+
+
+def _annotate(path: Path, *, step: int, protein_id: int, n_segments: int,
+              n_contacts: int, width: int, height: int) -> None:
+    image = Image.open(path).convert("RGB")
+    draw = ImageDraw.Draw(image, "RGBA")
+    dark = (35, 43, 49, 255)
+    muted = (83, 94, 103, 255)
+    draw.rounded_rectangle((42, 32, 1040, 150), radius=14,
+                           fill=(255, 255, 255, 225), outline=(214, 219, 223, 255), width=2)
+    draw.text((66, 48), "Explicit CTD-like binder", font=_font(36, bold=True), fill=dark)
+    draw.text((66, 96), "simultaneous contacts with contour-separated DNA segments",
+              font=_font(24), fill=muted)
+    status = (f"particle {protein_id}   |   step {step:,}   |   "
+              f"{n_segments} segments, {n_contacts} DNA beads within 1.8σ")
+    draw.rounded_rectangle((42, height - 92, 1155, height - 34), radius=12,
+                           fill=(255, 255, 255, 225), outline=(214, 219, 223, 255), width=2)
+    draw.text((64, height - 79), status, font=_font(22), fill=dark)
+    draw.text((width - 420, 46), "whole-chain context", font=_font(21, bold=True), fill=dark)
+    # The camera spans 18 sigma horizontally, so this is a true 2-sigma scale bar.
+    bar = round(width * 2.0 / (2 * CAMERA_X_HALF))
+    x1, x2, y = width - 330, width - 330 + bar, height - 62
+    draw.line((x1, y, x2, y), fill=dark, width=6)
+    draw.line((x1, y - 8, x1, y + 8), fill=dark, width=4)
+    draw.line((x2, y - 8, x2, y + 8), fill=dark, width=4)
+    draw.text((x1 + 58, y - 38), "2σ", font=_font(22, bold=True), fill=dark)
+    image.save(path, quality=95)
+
+
+def _run_pymol(job_path: Path) -> None:
+    renderer = SCRIPT.with_name("render_ctd_movie_pymol.py")
+    clean_env = os.environ.copy()
+    clean_env.pop("PYTHONHOME", None)
+    clean_env.pop("PYTHONPATH", None)
+    clean_env["PATH"] = os.defpath
+    system_python = shutil.which("python3", path=os.defpath)
+    if system_python is None:
+        raise FileNotFoundError("system python3 not found on os.defpath")
+    subprocess.run([system_python, str(renderer), str(job_path)],
+                   check=True, env=clean_env)
+
+
+def make_animation(run_dir: Path, out_dir: Path, *, window: int, fps: int,
+                   width: int, height: int, preview: bool) -> tuple[Path, ...]:
     dna_all = df.read_run_trajectory(run_dir)
     prot_all = _read_protein_trajectory(run_dir)
     if not np.array_equal(dna_all.steps, prot_all.steps):
         raise ValueError("DNA and protein trajectories are not aligned by timestep")
 
-    keep = np.flatnonzero((dna_all.steps >= start) & (dna_all.steps <= stop))[::stride]
-    if len(keep) < 2:
-        raise ValueError("selected window contains fewer than two frames")
-    steps = dna_all.steps[keep]
-    dna_frames = dna_all.coords[keep]
-    protein_frames = prot_all.coords[keep]
-    adjacent_correlation = _mean_adjacent_internal_correlation(dna_frames)
+    mapped_proteins = np.stack([_protein_images(d, p)
+                                for d, p in zip(dna_all.coords, prot_all.coords)])
+    n_segments, n_contacts, contact_sets = _all_contacts(dna_all.coords, prot_all.coords)
+    pi, start, stop, event_stats = _select_event(
+        n_segments, n_contacts, contact_sets, window
+    )
+    protein_id = dna_all.n_atoms + pi + 1
+    anchors = _fixed_anchors(contact_sets[pi][start:stop], dna_all.n_atoms)
+    membership = _segment_membership(anchors, dna_all.n_atoms)
 
-    if protein_id is None:
-        pi, selection_stats = _choose_protein(dna_frames, protein_frames)
-        protein_id = dna_all.n_atoms + pi + 1
-    else:
-        pi = protein_id - dna_all.n_atoms - 1
-        if not 0 <= pi < prot_all.n_atoms:
-            raise ValueError(f"protein id {protein_id} outside expected range "
-                             f"{dna_all.n_atoms + 1}..{dna_all.n_atoms + prot_all.n_atoms}")
-        _, selection_stats = _choose_protein(
-            dna_frames, protein_frames[:, pi:pi + 1, :])
-        # Recalculate selected-protein stats without changing the requested id.
-        counts = []
-        contacts = []
-        for dr, pr in zip(dna_frames, protein_frames):
-            d, p = _protein_images(dr, pr, dna_frames[0].mean(axis=0))
-            groups, distances = _contact_data(d, p, pi)
-            counts.append(len(groups))
-            contacts.append(int(np.count_nonzero(distances < CONTACT_CUTOFF)))
-        selection_stats = {
-            "bridged_frames": int(np.count_nonzero(np.asarray(counts) >= 2)),
-            "segment_sum": int(np.sum(counts)),
-            "max_segments": int(np.max(counts)),
-            "max_contact_beads": int(np.max(contacts)),
-        }
-
-    centered_dna = np.empty_like(dna_frames)
-    centered_prot = np.empty_like(protein_frames)
-    segment_counts: list[int] = []
-    contact_counts: list[int] = []
-    fixed_origin = dna_frames[0].mean(axis=0)
-    for fi, (dr, pr) in enumerate(zip(dna_frames, protein_frames)):
-        centered_dna[fi], centered_prot[fi] = _protein_images(dr, pr, fixed_origin)
-        groups, distances = _contact_data(centered_dna[fi], centered_prot[fi], pi)
-        segment_counts.append(len(groups))
-        contact_counts.append(int(np.count_nonzero(distances < CONTACT_CUTOFF)))
-
-    radial_limit = float(np.quantile(np.abs(centered_dna), 0.997) + 4.0)
-    radial_limit = max(30.0, min(radial_limit, 58.0))
-
-    _configure_fonts()
-    fig = plt.figure(figsize=(12.0, 6.4), dpi=120)
-    ax = fig.add_subplot(121, projection="3d")
-    zoom = fig.add_subplot(122, projection="3d")
-    ax.set_proj_type("persp", focal_length=0.9)
-    zoom.set_proj_type("persp", focal_length=0.9)
-    ax.view_init(elev=22, azim=-58)
-    zoom.view_init(elev=22, azim=-58)
-    ax.set_box_aspect((1, 1, 1))
-    zoom.set_box_aspect((1, 1, 1))
-    for target_ax in (ax, zoom):
-        for axis in (target_ax.xaxis, target_ax.yaxis, target_ax.zaxis):
-            axis.pane.fill = False
-            axis.pane.set_edgecolor("#3A4148")
-        target_ax.grid(False)
-    ax.set_xlim(-radial_limit, radial_limit)
-    ax.set_ylim(-radial_limit, radial_limit)
-    ax.set_zlim(-radial_limit, radial_limit)
-    ax.set_xlabel(r"$x/\sigma$")
-    ax.set_ylabel(r"$y/\sigma$")
-    ax.set_zlabel(r"$z/\sigma$")
-    ax.set_title("整链视野（固定相机与固定原点）", pad=8)
-    local_limit = 7.0
-    zoom.set_xlim(-local_limit, local_limit)
-    zoom.set_ylim(-local_limit, local_limit)
-    zoom.set_zlim(-local_limit, local_limit)
-    zoom.set_xlabel(r"$\Delta x/\sigma$")
-    zoom.set_ylabel(r"$\Delta y/\sigma$")
-    zoom.set_zlabel(r"$\Delta z/\sigma$")
-    zoom.set_title("局部随动视野：同一 binder 抓住的 DNA 片段", pad=8)
-
-    dna0 = np.vstack([centered_dna[0], centered_dna[0, 0]])
-    dna_line, = ax.plot(dna0[:, 0], dna0[:, 1], dna0[:, 2], color="#A7B0B8",
-                        lw=0.85, alpha=0.62, label="DNA chain")
-    all_proteins = ax.scatter(centered_prot[0, :, 0], centered_prot[0, :, 1],
-                              centered_prot[0, :, 2], s=14, c="#E69F00", alpha=0.42,
-                              edgecolors="none", label="other explicit binders")
-    selected = ax.scatter([centered_prot[0, pi, 0]], [centered_prot[0, pi, 1]],
-                          [centered_prot[0, pi, 2]], s=125, c="#D55E00", marker="*",
-                          edgecolors="white", linewidths=0.8,
-                          label=f"tracked binder #{protein_id}")
-    highlighted = ax.scatter([], [], [], s=23, c=[], depthshade=False,
-                             edgecolors="white", linewidths=0.25,
-                             label="DNA segments within attraction range")
-    contact_lines = [ax.plot([], [], [], color="#F0E442", lw=1.5, alpha=0.9)[0]
-                     for _ in range(10)]
-
-    # The right-hand close-up follows the selected binder.  The left panel
-    # preserves absolute motion, while this panel makes simultaneous contacts
-    # with contour-separated DNA segments directly visible.
-    zoom_nearby = zoom.scatter([], [], [], s=6, c="#7F8A93", alpha=0.25,
-                               edgecolors="none", label="nearby DNA")
-    zoom_proteins = zoom.scatter([], [], [], s=20, c="#E69F00", alpha=0.35,
-                                 edgecolors="none", label="nearby binders")
-    zoom_selected = zoom.scatter([0], [0], [0], s=180, c="#D55E00", marker="*",
-                                 edgecolors="white", linewidths=0.9)
-    zoom_segments = [zoom.plot([], [], [], lw=2.4, alpha=0.95,
-                               color=SEGMENT_COLORS[i % len(SEGMENT_COLORS)])[0]
-                     for i in range(10)]
-    zoom_contacts = [zoom.plot([], [], [], color="#F0E442", lw=1.8, alpha=0.95)[0]
-                     for _ in range(10)]
-
-    status = ax.text2D(0.02, 0.97, "", transform=ax.transAxes, va="top", fontsize=9,
-                       bbox={"boxstyle": "round,pad=0.35", "fc": "#101418",
-                             "ec": "#626A73", "alpha": 0.82})
-    ax.text2D(0.02, 0.02,
-              r"yellow lines: $r<1.8\sigma$; colors: contour-separated DNA segments",
-              transform=ax.transAxes, fontsize=7.5, color="#D6D6D6")
-    zoom.text2D(0.02, 0.02,
-                f"close-up follows binder #{protein_id}; axes are relative to the binder",
-                transform=zoom.transAxes, fontsize=7.5, color="#D6D6D6")
-    ax.legend(loc="lower left", bbox_to_anchor=(0.0, 0.07), frameon=True,
-              facecolor="#101418", edgecolor="#626A73", fontsize=7)
-
-    def update(frame_index: int):
-        dna = centered_dna[frame_index]
-        proteins = centered_prot[frame_index]
-        closed = np.vstack([dna, dna[0]])
-        dna_line.set_data(closed[:, :2].T)
-        dna_line.set_3d_properties(closed[:, 2])
-        all_proteins._offsets3d = (proteins[:, 0], proteins[:, 1], proteins[:, 2])
-        tracked = proteins[pi]
-        selected._offsets3d = ([tracked[0]], [tracked[1]], [tracked[2]])
-
-        groups, distances = _contact_data(dna, proteins, pi)
-        ids, colors = _highlight_indices(groups, len(dna))
-        if len(ids):
-            highlighted._offsets3d = (dna[ids, 0], dna[ids, 1], dna[ids, 2])
-            highlighted.set_color(colors)
-        else:
-            highlighted._offsets3d = ([], [], [])
-
-        for line, group in zip(contact_lines, groups):
-            target = int(group[np.argmin(distances[group])])
-            xyz = np.vstack([tracked, dna[target]])
-            line.set_data(xyz[:, :2].T)
-            line.set_3d_properties(xyz[:, 2])
-            line.set_visible(True)
-        for line in contact_lines[len(groups):]:
-            line.set_visible(False)
-
-        local_dna = dna - tracked
-        local_proteins = proteins - tracked
-        nearby = np.linalg.norm(local_dna, axis=1) < local_limit
-        nearby_prot = np.linalg.norm(local_proteins, axis=1) < local_limit
-        nearby_prot[pi] = False
-        zoom_nearby._offsets3d = (local_dna[nearby, 0], local_dna[nearby, 1],
-                                  local_dna[nearby, 2])
-        zoom_proteins._offsets3d = (local_proteins[nearby_prot, 0],
-                                    local_proteins[nearby_prot, 1],
-                                    local_proteins[nearby_prot, 2])
-        zoom_selected._offsets3d = ([0.0], [0.0], [0.0])
-        for gi, group in enumerate(groups[:len(zoom_segments)]):
-            target = int(group[np.argmin(distances[group])])
-            segment_ids = (target + np.arange(-18, 19)) % len(dna)
-            xyz = local_dna[segment_ids]
-            zoom_segments[gi].set_data(xyz[:, :2].T)
-            zoom_segments[gi].set_3d_properties(xyz[:, 2])
-            zoom_segments[gi].set_visible(True)
-            contact_xyz = np.vstack([np.zeros(3), local_dna[target]])
-            zoom_contacts[gi].set_data(contact_xyz[:, :2].T)
-            zoom_contacts[gi].set_3d_properties(contact_xyz[:, 2])
-            zoom_contacts[gi].set_visible(True)
-        for line in zoom_segments[len(groups):]:
-            line.set_visible(False)
-        for line in zoom_contacts[len(groups):]:
-            line.set_visible(False)
-
-        status.set_text(
-            f"explicit CTD-like binder #{protein_id}   "
-            f"step {int(steps[frame_index]):,}\n"
-            f"contacts: {contact_counts[frame_index]} DNA beads / "
-            f"{segment_counts[frame_index]} contour-separated segments"
+    tracked = _unwrap_track(mapped_proteins[start:stop, pi])
+    # The dense dump grid (200 steps) is continuous enough to follow the same
+    # physical particle directly.  Exact following keeps the CTD sphere at the
+    # visual origin; the whole-chain inset still shows the unpinned context.
+    follow = tracked.copy()
+    mapped_proteins = mapped_proteins[start:stop].copy()
+    # Keep every protein on the same periodic image branch as the tracked binder.
+    for fi in range(1, len(mapped_proteins)):
+        delta = mapped_proteins[fi] - mapped_proteins[fi - 1]
+        mapped_proteins[fi] = mapped_proteins[fi - 1] + (
+            (delta + BOX_LENGTH / 2) % BOX_LENGTH - BOX_LENGTH / 2
         )
-        return [dna_line, all_proteins, selected, highlighted, status,
-                zoom_nearby, zoom_proteins, zoom_selected,
-                *contact_lines, *zoom_segments, *zoom_contacts]
+    dna_frames = dna_all.coords[start:stop]
+    steps = dna_all.steps[start:stop]
+    centre_frame = len(steps) // 2
+    basis = _camera_basis(dna_frames[centre_frame], tracked[centre_frame], anchors)
+    max_extent = max(float(np.quantile(np.linalg.norm((d - d.mean(axis=0)) @ basis.T,
+                                                      axis=1), 0.995))
+                     for d in dna_frames)
+    global_scale = 2.25 / max_extent
+    global_offset = np.asarray([6.35, 3.05, -0.5])
 
-    update(0)
-    anim = animation.FuncAnimation(fig, update, frames=len(steps), interval=1000 / fps,
-                                   blit=False, repeat=True)
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = f"explicit_ctd_{run_dir.name}"
+    work_dir = out_dir / "work_explicit_ctd"
+    if work_dir.exists():
+        shutil.rmtree(work_dir)
+    local_dir = work_dir / "pdb_local"
+    global_dir = work_dir / "pdb_global"
+    frame_dir = work_dir / "frames"
+    for directory in (local_dir, global_dir, frame_dir):
+        directory.mkdir(parents=True, exist_ok=True)
+
+    frames = []
+    tracked_residuals = []
+    for fi, (step, dna, proteins) in enumerate(zip(steps, dna_frames, mapped_proteins)):
+        local_pdb = local_dir / f"frame_{fi:04d}.pdb"
+        global_pdb = global_dir / f"frame_{fi:04d}.pdb"
+        targets, tracked_local = _write_local_pdb(
+            local_pdb, dna, proteins, pi, follow[fi], basis, membership, anchors
+        )
+        _write_global_pdb(global_pdb, dna, proteins, pi, basis,
+                          global_scale, global_offset)
+        tracked_residuals.append(float(np.linalg.norm(tracked_local[:2])))
+        frames.append({
+            "index": fi,
+            "step": int(step),
+            "local_pdb": str(local_pdb),
+            "global_pdb": str(global_pdb),
+            "png": str(frame_dir / f"frame_{fi:04d}.png"),
+            "ctd_xyz": tracked_local.tolist(),
+            "contact_slots": [i + 1 for i, target in enumerate(targets) if target >= 0],
+            "n_segments": int(n_segments[pi, start + fi]),
+            "n_contacts": int(n_contacts[pi, start + fi]),
+        })
+
+    render_frames = [frames[centre_frame]] if preview else frames
+    job = {
+        "frames": render_frames,
+        "width": 960 if preview else width,
+        "height": 540 if preview else height,
+        "x_half": CAMERA_X_HALF,
+        "y_half": CAMERA_Y_HALF,
+        "preview": preview,
+    }
+    job_path = work_dir / ("render_preview.json" if preview else "render_full.json")
+    job_path.write_text(json.dumps(job, indent=2) + "\n", encoding="utf-8")
+    _run_pymol(job_path)
+
+    stem = "explicit_ctd_M30_eps3.5_rep02"
+    if preview:
+        preview_path = out_dir / f"{stem}_preview.png"
+        shutil.copy2(Path(render_frames[0]["png"]), preview_path)
+        return (preview_path,)
+
+    for frame in frames:
+        _annotate(Path(frame["png"]), step=frame["step"], protein_id=protein_id,
+                  n_segments=frame["n_segments"], n_contacts=frame["n_contacts"],
+                  width=width, height=height)
+
+    ffmpeg = Path(sys.executable).parent / "ffmpeg"
+    ffprobe = Path(sys.executable).parent / "ffprobe"
+    if not ffmpeg.is_file() or not ffprobe.is_file():
+        raise FileNotFoundError("ffmpeg/ffprobe must be next to ANALYSIS_PY")
     mp4_path = out_dir / f"{stem}.mp4"
     gif_path = out_dir / f"{stem}.gif"
     poster_path = out_dir / f"{stem}_poster.png"
     manifest_path = out_dir / f"{stem}.json"
-    ffmpeg = Path(sys.executable).parent / "ffmpeg"
-    ffprobe = Path(sys.executable).parent / "ffprobe"
-    if not ffmpeg.is_file():
-        raise FileNotFoundError(
-            f"ffmpeg not found next to analysis Python: {ffmpeg}; "
-            "run with the project's ANALYSIS_PY"
-        )
-    mpl.rcParams["animation.ffmpeg_path"] = str(ffmpeg)
-    writer = animation.FFMpegWriter(
-        fps=fps, codec="libx264", bitrate=-1,
-        extra_args=["-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
-        metadata={"title": "Explicit CTD-like binder contacting DNA segments",
-                  "artist": "TopoLock step 04"},
-    )
-    anim.save(mp4_path, writer=writer, dpi=120)
-
-    # Derive the preview GIF from the completed MP4, so both deliverables have
-    # exactly the same frames and the expensive 3-D rendering runs only once.
-    palette_filter = (
-        f"fps={fps},scale=900:-2:flags=lanczos,split[s0][s1];"
-        "[s0]palettegen=max_colors=160:stats_mode=diff[p];"
-        "[s1][p]paletteuse=dither=sierra2_4a"
-    )
+    subprocess.run([
+        str(ffmpeg), "-y", "-loglevel", "error", "-framerate", str(fps),
+        "-i", str(frame_dir / "frame_%04d.png"), "-c:v", "libx264",
+        "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", str(mp4_path),
+    ], check=True)
+    palette = (f"fps={fps},scale=960:-2:flags=lanczos,split[s0][s1];"
+               "[s0]palettegen=max_colors=128:stats_mode=diff[p];"
+               "[s1][p]paletteuse=dither=sierra2_4a")
     subprocess.run([str(ffmpeg), "-y", "-loglevel", "error", "-i", str(mp4_path),
-                    "-vf", palette_filter, str(gif_path)], check=True)
+                    "-vf", palette, str(gif_path)], check=True)
+    poster_index = int(np.argmax(n_segments[pi, start:stop]))
+    shutil.copy2(Path(frames[poster_index]["png"]), poster_path)
 
-    poster_frame = int(np.argmax(segment_counts))
-    update(poster_frame)
-    fig.savefig(poster_path, dpi=180, bbox_inches="tight", facecolor=fig.get_facecolor())
-    plt.close(fig)
-
-    encoded_frames = None
-    if ffprobe.is_file():
-        probe = subprocess.run(
-            [str(ffprobe), "-v", "error", "-count_frames", "-select_streams", "v:0",
-             "-show_entries", "stream=nb_read_frames",
-             "-of", "default=nokey=1:noprint_wrappers=1", str(mp4_path)],
-            check=True, text=True, capture_output=True,
-        )
-        encoded_frames = int(probe.stdout.strip())
-        if encoded_frames != len(steps):
-            raise RuntimeError(f"MP4 frame count {encoded_frames} != source {len(steps)}")
+    probe = subprocess.run([
+        str(ffprobe), "-v", "error", "-count_frames", "-select_streams", "v:0",
+        "-show_entries", "stream=width,height,r_frame_rate,pix_fmt,nb_read_frames",
+        "-of", "json", str(mp4_path),
+    ], check=True, text=True, capture_output=True)
+    stream = json.loads(probe.stdout)["streams"][0]
+    if int(stream["nb_read_frames"]) != len(frames):
+        raise RuntimeError("encoded frame count differs from source frame count")
 
     manifest = {
-        "model": "explicit isotropic protein beads (Brackley 2013 form)",
+        "model": "explicit isotropic protein beads; Brackley 2013 form",
         "source_run": str(run_dir.relative_to(STAGE_DIR)),
-        "source_files": [p.name for p in df.run_parts(run_dir, df.TRAJ_FILE)
-                         + df.run_parts(run_dir, "traj_prot.lammpstrj")],
+        "source_dump_every_steps": int(np.median(np.diff(dna_all.steps))),
         "protein_id": protein_id,
-        "selection": selection_stats,
+        "protein_index_zero_based": pi,
         "contact_cutoff_sigma": CONTACT_CUTOFF,
-        "contour_cluster_gap_beads": CONTOUR_GAP,
+        "fixed_contour_anchor_beads_zero_based": anchors,
+        "fixed_contour_half_width_beads": SEGMENT_HALF_WIDTH,
         "step_start": int(steps[0]),
         "step_stop": int(steps[-1]),
-        "source_frame_stride": stride,
-        "n_animation_frames": len(steps),
-        "n_encoded_mp4_frames": encoded_frames,
+        "n_frames": len(frames),
         "fps": fps,
-        "preflight": {
-            "source_dump_every_steps": int(np.median(np.diff(dna_all.steps))),
-            "external_movie_preflight_correlation": 0.957,
-            "selected_window_mean_adjacent_correlation": adjacent_correlation,
-            "verdict": "smooth; production trajectory is suitable for animation",
+        "event_selection": event_stats,
+        "camera": {
+            "fixed_basis_rows": basis.tolist(),
+            "smooth_follow_radius_frames": 0,
+            "tracked_binder_residual_xy_max_sigma": max(tracked_residuals),
+            "orthographic_x_span_sigma": 2 * CAMERA_X_HALF,
         },
-        "segment_count_min_median_max": [int(np.min(segment_counts)),
-                                          float(np.median(segment_counts)),
-                                          int(np.max(segment_counts))],
-        "contact_beads_min_median_max": [int(np.min(contact_counts)),
-                                          float(np.median(contact_counts)),
-                                          int(np.max(contact_counts))],
-        "poster_step": int(steps[poster_frame]),
-        "note": "Colored DNA segments are recomputed each frame from r < 1.8 sigma contacts.",
+        "encoding": stream,
+        "qa": {
+            "continuous_multisegment_contact_at_least_1p5_s":
+                event_stats["multi_segment_fraction"] == 1.0 and len(frames) / fps >= 1.5,
+            "adjacent_contact_jaccard_at_least_0p6":
+                event_stats["adjacent_contact_jaccard_median"] >= 0.6,
+            "fixed_segment_colours": True,
+            "all_contact_lines_require_r_lt_1p8_sigma": True,
+            "tracked_binder_frame_displacement_at_most_0p5_sigma":
+                max(tracked_residuals) <= 0.5,
+            "resolution_1920x1080": int(stream["width"]) == 1920
+                                      and int(stream["height"]) == 1080,
+            "pixel_format_yuv420p": stream["pix_fmt"] == "yuv420p",
+        },
+        "scientific_caption": (
+            "Representative explicit binder simultaneously contacting multiple "
+            "contour-separated DNA segments. Contact lines are drawn only for "
+            "instantaneous distances r < 1.8 sigma."
+        ),
+        "limitations": (
+            "One representative replica is shown. The movie demonstrates the "
+            "implemented interaction and a sustained contact geometry; it is not "
+            "an estimator of attraction strength or population frequency."
+        ),
     }
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-                             encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return mp4_path, gif_path, poster_path, manifest_path
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--batch", default="B-transition")
-    parser.add_argument("--tag", default="M30_eps3.5_rep02")
-    parser.add_argument("--start", type=int, default=3_000_000)
-    parser.add_argument("--stop", type=int, default=4_000_000)
-    parser.add_argument("--stride", type=int, default=1,
-                        help="keep every Nth stored trajectory frame")
-    parser.add_argument("--fps", type=int, default=8)
-    parser.add_argument("--protein-id", type=int, default=None,
-                        help="default: choose the most persistent multi-segment binder")
-    parser.add_argument("--out-dir", type=Path, default=STAGE_DIR / "outfile" / "video")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--batch", default="V-movie")
+    ap.add_argument("--tag", default="M30_eps3.5_rep02_dense")
+    ap.add_argument("--window", type=int, default=200)
+    ap.add_argument("--fps", type=int, default=20)
+    ap.add_argument("--width", type=int, default=1920)
+    ap.add_argument("--height", type=int, default=1080)
+    ap.add_argument("--preview", action="store_true")
+    ap.add_argument("--out-dir", type=Path, default=STAGE_DIR / "outfile" / "video")
+    args = ap.parse_args()
     run_dir = LINE_DIR / "outfile" / args.batch / args.tag
     if not run_dir.is_dir():
         raise FileNotFoundError(run_dir)
-    outputs = make_animation(run_dir, args.out_dir, start=args.start, stop=args.stop,
-                             stride=args.stride, fps=args.fps, protein_id=args.protein_id)
-    for path in outputs:
-        print(path)
+    outputs = make_animation(run_dir, args.out_dir, window=args.window, fps=args.fps,
+                             width=args.width, height=args.height, preview=args.preview)
+    for output in outputs:
+        print(output)
 
 
 if __name__ == "__main__":

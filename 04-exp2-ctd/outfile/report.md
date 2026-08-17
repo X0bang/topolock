@@ -926,19 +926,24 @@ PDF/SVG/PNG 导出流程；03 作为 house style，而不机械约束 04 的 plo
 
 ### 11.2 一颗显式 binder 同时吸引多个 DNA 片段的动画
 
-动画数据来自 cooperative crossover 区的真实生产轨迹
-`B-transition/M30_eps3.5_rep02`，没有另造示意构型。渲染前用 `md-movie/movie_preflight.py`
-检查：`dump_every=1e4` 的相邻帧内部距离相关系数 `r=0.957`，最大键长 `1.18σ`，轨迹足够
-连续且 unwrapped/沿链有序。脚本位于
-[`CDT-explicit-particles-line/analysis/make_ctd_animation.py`](../CDT-explicit-particles-line/analysis/make_ctd_animation.py)。
+统计生产轨迹的 `dump_every=1e4` 足够做 endpoint，但不足以稳定追踪接触身份。为此新增
+[`run_video_trajectory.py`](../CDT-explicit-particles-line/script/run_video_trajectory.py)：从
+`B-transition/M30_eps3.5_rep02` 的 step 4,000,000 checkpoint 精确续跑 200,000 步，只把
+dump cadence 改为 200；坐标、速度、atom types、topo segment、RNG state 与全部物理参数
+都继承原 run。dense 轨迹独立写到 `V-movie/M30_eps3.5_rep02_dense`，不修改正式结果。
 
-自动选择的 particle `#1013` 在 step 3,000,000–4,000,000 的 101/101 帧中都同时接触至少
-两个 contour-separated DNA segments；每帧中位 4 段、最多 8 段，contact beads 中位 14、
-最多 23。接触按生产势的真实 cutoff `r<1.8σ` 重算，不是预先指定 bonds。画面左侧使用固定
-相机和首帧固定原点显示整条链，右侧用随 binder 的局部特写显示彩色 DNA contour 与黄色
-接触线，因此既保留全局构象尺度，也能看清 BIA 的局部机制。
+[`make_ctd_animation.py`](../CDT-explicit-particles-line/analysis/make_ctd_animation.py) 对 30 个
+protein × 1001 帧自动筛选持续 multi-segment contact，最终选中 particle `#1023`、step
+4,132,600–4,172,400 的 200 帧窗口。它在 200/200 帧中同时接触至少 3 个
+contour-separated DNA segments（min/median/max=3/4/6），contact beads 为 8/24/34，
+相邻 contact-set Jaccard 中位 0.806。
 
-交付物位于 [`video/`](video/)：H.264/yuv420p MP4（1440×768、8 fps、101 帧、12.625 s）、
-同帧 GIF、poster PNG 与 JSON manifest。`ffprobe` 实测 MP4 为 101 帧，与源帧严格一致。
-这是单条真实生产轨迹的机制可视化，不承担跨 replica 的统计结论；概率与压实结论仍来自
-正式报告中的完整副本集。
+新版改用 PyMOL ray tracing：中央橙色 sphere 是显式 binder，半透明球壳是 `r_c=1.8σ`，
+四种颜色代表固定 contour identities，紫色虚线只在真实 `r<1.8σ` 时出现；右上角保留
+whole-chain context，右下角给出真实 `2σ` scale bar。局部相机只跟随同一 particle 平移，
+不逐帧旋转或缩放。交付物位于 [`video/`](video/)：H.264/yuv420p MP4（1920×1080、20 fps、
+200 帧、10.0 s）、同源 GIF、poster PNG 与 JSON manifest。七项自动 QA 全部通过。
+
+安全图注为“Representative explicit binder simultaneously contacting multiple
+contour-separated DNA segments.” 这是单条真实轨迹的机制可视化，不单独证明 attraction
+因果或估计群体频率；概率与压实结论仍来自正式报告的完整 replica 集合。

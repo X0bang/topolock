@@ -1,43 +1,73 @@
 {
-  "model": "explicit isotropic protein beads (Brackley 2013 form)",
-  "source_run": "CDT-explicit-particles-line/outfile/B-transition/M30_eps3.5_rep02",
-  "source_files": [
-    "traj.lammpstrj",
-    "traj.part1.lammpstrj",
-    "traj_prot.lammpstrj",
-    "traj_prot.part1.lammpstrj"
-  ],
-  "protein_id": 1013,
-  "selection": {
-    "bridged_frames": 101,
-    "segment_sum": 435,
-    "max_segments": 8,
-    "max_contact_beads": 23
-  },
+  "model": "explicit isotropic protein beads; Brackley 2013 form",
+  "source_run": "CDT-explicit-particles-line/outfile/V-movie/M30_eps3.5_rep02_dense",
+  "source_dump_every_steps": 200,
+  "protein_id": 1023,
+  "protein_index_zero_based": 22,
   "contact_cutoff_sigma": 1.8,
-  "contour_cluster_gap_beads": 8,
-  "step_start": 3000000,
-  "step_stop": 4000000,
-  "source_frame_stride": 1,
-  "n_animation_frames": 101,
-  "n_encoded_mp4_frames": 101,
-  "fps": 8,
-  "preflight": {
-    "source_dump_every_steps": 10000,
-    "external_movie_preflight_correlation": 0.957,
-    "selected_window_mean_adjacent_correlation": 0.9538272785564449,
-    "verdict": "smooth; production trajectory is suitable for animation"
+  "fixed_contour_anchor_beads_zero_based": [
+    889,
+    356,
+    402,
+    858
+  ],
+  "fixed_contour_half_width_beads": 10,
+  "step_start": 4132600,
+  "step_stop": 4172400,
+  "n_frames": 200,
+  "fps": 20,
+  "event_selection": {
+    "multi_segment_fraction": 1.0,
+    "adjacent_contact_jaccard_median": 0.8055555555555556,
+    "segment_count_min_median_max": [
+      3,
+      4.0,
+      6
+    ],
+    "contact_count_min_median_max": [
+      8,
+      24.0,
+      34
+    ]
   },
-  "segment_count_min_median_max": [
-    2,
-    4.0,
-    8
-  ],
-  "contact_beads_min_median_max": [
-    7,
-    14.0,
-    23
-  ],
-  "poster_step": 3550000,
-  "note": "Colored DNA segments are recomputed each frame from r < 1.8 sigma contacts."
+  "camera": {
+    "fixed_basis_rows": [
+      [
+        -0.2513250878659131,
+        0.6997411619745384,
+        0.6687286493397109
+      ],
+      [
+        0.4239666595977974,
+        -0.5415104509976177,
+        0.7259605381905012
+      ],
+      [
+        0.8701080230400571,
+        0.46597074768581725,
+        -0.16057176134813983
+      ]
+    ],
+    "smooth_follow_radius_frames": 0,
+    "tracked_binder_residual_xy_max_sigma": 0.0,
+    "orthographic_x_span_sigma": 18.0
+  },
+  "encoding": {
+    "width": 1920,
+    "height": 1080,
+    "pix_fmt": "yuv420p",
+    "r_frame_rate": "20/1",
+    "nb_read_frames": "200"
+  },
+  "qa": {
+    "continuous_multisegment_contact_at_least_1p5_s": true,
+    "adjacent_contact_jaccard_at_least_0p6": true,
+    "fixed_segment_colours": true,
+    "all_contact_lines_require_r_lt_1p8_sigma": true,
+    "tracked_binder_frame_displacement_at_most_0p5_sigma": true,
+    "resolution_1920x1080": true,
+    "pixel_format_yuv420p": true
+  },
+  "scientific_caption": "Representative explicit binder simultaneously contacting multiple contour-separated DNA segments. Contact lines are drawn only for instantaneous distances r < 1.8 sigma.",
+  "limitations": "One representative replica is shown. The movie demonstrates the implemented interaction and a sustained contact geometry; it is not an estimator of attraction strength or population frequency."
 }

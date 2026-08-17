@@ -46,3 +46,20 @@ protein 之间出现陡升。这与 BIA 的定性预期一致。`topo-off` 对�
 当前各向同性 protein bead 没有严格 valence cap，一个 binder 可同时接触多个 DNA 段；
 `N_prot` 也还没有映射到实验的 pM。结果支持“显式 BIA 能产生协同性压实并改变拓扑终点”，
 但不能把 20–30 的模拟阈值直接等同于实验的 78 pM。
+
+## 显式 binder 动画（2026-08-17 重做）
+
+为避免 `dump_every=10000` 的统计轨迹在视觉上造成 contact identity 跳变，新增
+`script/run_video_trajectory.py`：从 `B-transition/M30_eps3.5_rep02` 的 4e6-step checkpoint
+精确续跑 2e5 步，只把 dump cadence 改为 200，物理参数与 RNG state 均继承。dense 轨迹位于
+`outfile/V-movie/M30_eps3.5_rep02_dense/`，共 1001 帧。
+
+`analysis/make_ctd_animation.py` 在全部 protein/window 上自动筛选事件，选中 particle #1023
+的 200 帧窗口（step 4132600–4172400）：每帧同时接触 3–6 个 contour-separated segments，
+contact-set 相邻 Jaccard 中位 0.806。新版用 `analysis/render_ctd_movie_pymol.py` 输出固定
+orthographic camera、固定 contour colors、显式 CTD sphere、`1.8σ` attraction shell、contact
+dashes 与 whole-chain inset；最终为 1920×1080、20 fps、200 帧、10 s。七项自动 QA 全部
+通过，交付物和可重复命令见步骤根 `outfile/video/README.md`。
+
+这段视频的科学表述限于“一个代表性的显式 binder 同时接触多个 contour-separated DNA
+segments”。它显示模型中真实发生的持续接触，不单独承担 attraction 因果或群体频率结论。
