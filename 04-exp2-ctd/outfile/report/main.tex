@@ -1,0 +1,157 @@
+% ============================================================================
+%  TopoLock 步骤 04 中文科研简报
+%  编译：make（XeLaTeX）  图：make_figures.py
+% ============================================================================
+\documentclass[11pt, a4paper, fontset=fandol]{ctexart}
+\usepackage[compact]{scireport}
+
+\title{\vspace{-1.3cm}\textbf{CTD 桥联驱动 DNA 压实与拓扑锁定}}
+\author{TopoLock 项目 · 步骤 04（实验 2）}
+\date{2026 年 8 月}
+
+\begin{document}
+\maketitle
+\vspace{-1.0cm}
+
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}llp{9.4cm}@{}}
+\toprule
+\textbf{状态} & \textbf{阶段} & \textbf{内容}\\
+\midrule
+已通过 & 01, 03 & 复现 NAR 2022；确认空间压实可把单次 strand passage 的净效应由解结翻转为打结 \\
+\textbf{本报告} & \textbf{04} & \textbf{实验 2 · CTD 桥联；显式粒子线与隐式 spring 线并行验证} \\
+下一步 & 04 & 扩大显式线过渡区副本；为隐式线补低桥数、低饱和区间；与实验抗蛋白酶概率作一致性比较 \\
+暂缓 & 02, 05--07 & 扭转链、几何选择性规则（H2）、构象与突变体组合检验、跨步骤综合判读 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ============================================================================
+\section{模型与方法}
+% ============================================================================
+
+本阶段去掉球形 confinement，把 1000 珠闭环 DNA 放在边长 $160\sigma$ 的周期盒中；
+团块必须由 CTD 桥联自行形成。两条路线共享同一 DNA 力场、同一 topo II 软核段和同一
+strand-passage 规则，只替换桥联模块。
+
+\labelled{显式粒子线}{盒中加入 $N_{prot}$ 个可自由扩散的 protein beads。每个 protein 与
+DNA 通过截断移位 Lennard--Jones 势相互吸引，protein 之间只保留 WCA 排斥：
+\[
+U_{P\text{-}D}(r)=4\epsilon_P\!\left[\left(\frac{\sigma}{r}\right)^{12}
+-\left(\frac{\sigma}{r}\right)^6\right]-U_{P\text{-}D}(r_c),\qquad r<r_c .
+\]
+本报告取 $\epsilon_P=3.5\,k_BT$、$r_c=1.8\sigma$。protein 由热运动自行找到 DNA，
+同一粒子同时接触多个链段时产生 bridging-induced attraction（BIA）。模型形式取自
+\textit{Nonspecific bridging-induced attraction drives clustering of DNA-binding proteins
+and genome organization}，PNAS 110:E3605（2013）。}
+
+\labelled{隐式 spring 线}{体系中没有 protein 粒子。driver 在距离小于
+$r_{bind}=1.5\sigma$、轮廓间隔至少 10 珠的 DNA 对之间维护最多 $N_{bridge}$ 条动态
+harmonic springs：
+\[
+U_{bridge}(r)=K(r-r_0)^2,\qquad K=10\,k_BT/\sigma^2,\quad r_0=1.0\sigma .
+\]
+每 $10^3$ 步更新一次，每条桥以概率 $k_{off}$ 断开，名义驻留时间
+$\tau_{res}=10^3/k_{off}$ 步。该线是受控的非平衡机制模型，不是显式 protein，也不是
+DNA--DNA mean-field attraction。}
+
+链的有效填充分数由构象本身而不是外壁定义：
+\[
+\phi_{eff}=\frac{N}{8\left(\sqrt{5/3}\,R_g\right)^3} .
+\]
+$R_g$ 为 DNA 的 radius of gyration。拓扑终点采用 operational durable-knot 判据：在
+$n_{prod}=4\times10^6$ 步末端，连续 $10^5$ 步的共同采样网格上保持有结，记为阳性；
+图中置信区间为二项分布 Wilson 95\% CI。
+
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lp{11.7cm}@{}}
+\toprule
+共同骨架 & $N=1000$ 闭环；FENE $K=30$, $R_0=1.6$；弯曲 cosine $5.0\,k_BT$；
+WCA 非键排斥；无外壁，周期盒 $[-80,80]^3\sigma^3$ \\
+topo II & 50 珠软核段；势垒 $2.0\,k_BT$、记忆势垒 $20.0\,k_BT$；random 重定位概率
+0.1 / 1000 步；对称 passage 规则 \\
+显式粒子 & $N_{prot}=0,10,20,30,40$ 各 32 副本，50 为 8 副本探索扩展；
+$\epsilon_P=3.5\,k_BT$；先在 $6.0\,k_BT$ 制备 $10^6$ 步，再切回生产势 \\
+隐式 spring & $N_{bridge}=0,50,75,100$；$k_{off}=0.02,0.2$；每格 16 副本；
+先以 200 bridges 制备 $1.5\times10^6$ 步，再降到目标桥数 \\
+生产与判定 & 自由弛豫 $5\times10^5$ 步，生产 $4\times10^6$ 步；共同拓扑网格
+$10^5$ 步；判定窗口 $10^5$ 步，统计 burn-in $2\times10^6$ 步 \\
+\bottomrule
+\end{tabular}
+\tabnote{两条线的 $n_{prod}$、DNA、topo II 和终点判据完全相同，因此差异来自桥联表示。}
+\end{center}
+
+% ============================================================================
+\section{结果}
+% ============================================================================
+
+两条路线均跑通“桥联吸附 $\rightarrow$ DNA 自压实 $\rightarrow$ strand passage
+$\rightarrow$ 周期判型 $\rightarrow$ 固定终点概率”的全链路。显式线共分析 168 条轨迹，
+隐式线分析 112 条 topo-on 轨迹，并另跑 2 条 topo-off 对照。
+
+\keypoint{没有外加 confinement 时，两种 CTD 表示都能压实 DNA 并提高 durable-knot
+终点概率；显式粒子线在 20--30 个 protein 之间给出清楚的 cooperative crossover，
+隐式 spring 线在当前 50--100 bridges 网格上已经接近饱和。}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig1_topology.pdf}
+\caption{\textbf{两种 CTD 表示的固定终点拓扑响应。}
+\textbf{(a)} 显式粒子线。$N_{prot}=0$ 与 10 均为 2/32；20、30、40 依次为
+17/32、29/32、32/32，显示 20--30 之间的 cooperative crossover；50 为 8/8 的探索扩展，
+不与 32 副本主网格等权解释。
+\textbf{(b)} 隐式 spring 线。无桥对照为 1/16；六个有桥条件为 15/16 或 16/16，
+两个 $k_{off}$ 在此网格上无法拉开。误差棒为 Wilson 95\% CI，标注为阳性数/总数。
+原始数字见 \texttt{tables/topology\_endpoint.tsv}。}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig2_compaction.pdf}
+\caption{\textbf{无外加 confinement 时的 DNA 自压实。}
+\textbf{(a)} 显式粒子线的 $\phi_{eff}$ 中位数从无 protein 的 0.0021，逐步升至
+$N_{prot}=40$ 的 0.0045 与 50 的 0.0052。
+\textbf{(b)} 隐式 spring 线从无桥的 0.0020 升至 $N_{bridge}=100$ 时的
+0.029（$k_{off}=0.02$）或 0.041（$k_{off}=0.2$）。每个空心点是一条 replica，
+箱体为四分位距、横线为中位数、须为 5--95 分位。水平虚线标出步骤 03 中
+$B_{topo}$ 由负转正附近的 $\phi\approx0.007$，只作密度语境参照，不是 04 的拟合阈值。
+汇总见 \texttt{tables/compaction\_summary.tsv}。}
+\end{figure}
+
+显式线的拓扑跃迁早于 $\phi_{eff}$ 中位数越过 0.007：$N_{prot}=20$ 时仅 3/16 的
+replica 被归入 dense，而 durable-knot 已为 17/32。这说明 protein 数不只改变全局 $R_g$，
+还可能改变局部 juxtaposition 与停留结构；该推断需要后续按 replica 联合分析局部接触和
+拓扑首达时刻。隐式线把 DNA 压得更紧，因此终点概率饱和并不意外；要检验
+$\tau_{res}$ 对拓扑的独立作用，必须把网格下移到低桥数过渡区。
+
+% ============================================================================
+\section{对照与边界}
+% ============================================================================
+
+\labelled{检测器对照}{隐式线两条 $N_{bridge}=100$、$k_{off}=0.02$ 的 topo-off 轨迹
+各覆盖 400,000 个相邻取样区间，合计检出穿越 0 次。显式粒子线另以高密度
+$N_{prot}=500$、$\epsilon_P=3.0\,k_BT$ 做压力测试：topo-off 的 30,000 个区间检出 0 次，
+相同构象下 topo-on 检出 203,151 次。桥联和 protein 硬核没有制造几何检测器假阳性。}
+
+\labelled{显式线边界}{各向同性 protein bead 没有严格 valence cap，一个粒子可同时接触
+多个 DNA 段；$N_{prot}$/盒体积虽是浓度轴，但尚未映射到实验 pM。20--30 的模拟 crossover
+不能直接等同于实验约 78 pM。后续 patchy-particle 版本可把 valence 写成 patch 数。}
+
+\labelled{隐式线边界}{桥由外部 $k_{off}$ 时钟驱动，断裂率不依赖拉伸能量，不满足
+Bell-type force dependence，也没有 protein concentration axis；$K$ 不能与文献中的
+$\epsilon_P$ 直接换算。本线适合做 finite-bridge 与 residence-time 的机制对照，不提供
+严格的 equilibrium free-energy 或 thermodynamic phase-transition 证据。}
+
+\labelled{共同边界}{模拟为闭环、无外力、无锚定，实验为受微弱拉伸的线性 $\lambda$DNA；
+模型判定的是全局结型，实验读出是去蛋白后结构是否仍存留，两者之间尚无显式 observation
+model。当前结果证明桥联足以改变构象与拓扑终点，尚未完成对 WT/EQ 概率的定量拟合。}
+
+\srendnote{图由本目录的 \texttt{make\_figures.py} 从两条生产线的 TSV 汇总表重建；
+源批次为显式线 \texttt{B-transition} 与隐式线 \texttt{P1}。数据索引及重建命令见
+本目录 \texttt{README.md}，完整阶段记录见两条线各自的 \texttt{outfile/report.md}。}
+
+\end{document}

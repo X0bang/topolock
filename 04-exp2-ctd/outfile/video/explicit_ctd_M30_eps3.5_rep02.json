@@ -1,0 +1,43 @@
+{
+  "model": "explicit isotropic protein beads (Brackley 2013 form)",
+  "source_run": "CDT-explicit-particles-line/outfile/B-transition/M30_eps3.5_rep02",
+  "source_files": [
+    "traj.lammpstrj",
+    "traj.part1.lammpstrj",
+    "traj_prot.lammpstrj",
+    "traj_prot.part1.lammpstrj"
+  ],
+  "protein_id": 1013,
+  "selection": {
+    "bridged_frames": 101,
+    "segment_sum": 435,
+    "max_segments": 8,
+    "max_contact_beads": 23
+  },
+  "contact_cutoff_sigma": 1.8,
+  "contour_cluster_gap_beads": 8,
+  "step_start": 3000000,
+  "step_stop": 4000000,
+  "source_frame_stride": 1,
+  "n_animation_frames": 101,
+  "n_encoded_mp4_frames": 101,
+  "fps": 8,
+  "preflight": {
+    "source_dump_every_steps": 10000,
+    "external_movie_preflight_correlation": 0.957,
+    "selected_window_mean_adjacent_correlation": 0.9538272785564449,
+    "verdict": "smooth; production trajectory is suitable for animation"
+  },
+  "segment_count_min_median_max": [
+    2,
+    4.0,
+    8
+  ],
+  "contact_beads_min_median_max": [
+    7,
+    14.0,
+    23
+  ],
+  "poster_step": 3550000,
+  "note": "Colored DNA segments are recomputed each frame from r < 1.8 sigma contacts."
+}

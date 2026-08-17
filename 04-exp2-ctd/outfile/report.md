@@ -893,3 +893,46 @@ restart 文件保存为 run 内相对 basename，本次移动不破坏 resume。
 目录重新构造 `data_file/setup_include/ff_include`，不会采用旧 `spec.json` 的 layout 字段。
 作图时两种模型不能共用横轴数值（`N_bridge` 不是 `N_prot`）；应做上下两个 panel，
 共享 y 轴与判据说明，而不是把 50 bridges 与 50 proteins 当作同一个剂量点。
+
+---
+
+## 11. 正式科研简报与显式 CTD 动画（2026-08-17）
+
+### 11.1 04 正式报告
+
+参照 `03-H1-density/outfile/report/` 的 XeLaTeX 版式完成了 04 的 3 页 A4 科研简报：
+
+- 最终 PDF：[`report.pdf`](report.pdf)；
+- 正文与重建说明：[`report/main.tex`](report/main.tex)、[`report/README.md`](report/README.md)；
+- 可重复作图脚本：[`report/make_figures.py`](report/make_figures.py)；
+- 两幅矢量图：`fig1_topology.pdf`（共同终点判据）与 `fig2_compaction.pdf`
+  （replica-level `phi_eff`）；
+- 图中精确数字：`report/tables/topology_endpoint.tsv` 与 `compaction_summary.tsv`。
+
+图 1 在共同 `n_prod=4e6`、burn-in=2e6、sample/persist=1e5 口径下对照两条线：explicit
+在 `N_prot=20–30` 出现可解析的 cooperative crossover；implicit 的 50–100 bridges
+已落在 94–100% 饱和区。图 2 显示两条线都在**无外加 confinement**下自行压实 DNA，
+同时把全部 replica 原始点、median/IQR 和 5–95 percentile 展开，避免均值柱掩盖分布。
+
+`make_figures.py` 从自身位置解析两条线，不含项目绝对路径；SciPilot layout QA 未发现缺字、
+裁切或刻度重叠，PDF 字体均嵌入。XeLaTeX 最终编译为 3 页，0 overfull/underfull，
+`main.pdf` 与上级 `report.pdf` 逐字相同。
+
+### 11.2 一颗显式 binder 同时吸引多个 DNA 片段的动画
+
+动画数据来自 cooperative crossover 区的真实生产轨迹
+`B-transition/M30_eps3.5_rep02`，没有另造示意构型。渲染前用 `md-movie/movie_preflight.py`
+检查：`dump_every=1e4` 的相邻帧内部距离相关系数 `r=0.957`，最大键长 `1.18σ`，轨迹足够
+连续且 unwrapped/沿链有序。脚本位于
+[`CDT-explicit-particles-line/analysis/make_ctd_animation.py`](../CDT-explicit-particles-line/analysis/make_ctd_animation.py)。
+
+自动选择的 particle `#1013` 在 step 3,000,000–4,000,000 的 101/101 帧中都同时接触至少
+两个 contour-separated DNA segments；每帧中位 4 段、最多 8 段，contact beads 中位 14、
+最多 23。接触按生产势的真实 cutoff `r<1.8σ` 重算，不是预先指定 bonds。画面左侧使用固定
+相机和首帧固定原点显示整条链，右侧用随 binder 的局部特写显示彩色 DNA contour 与黄色
+接触线，因此既保留全局构象尺度，也能看清 BIA 的局部机制。
+
+交付物位于 [`video/`](video/)：H.264/yuv420p MP4（1440×768、8 fps、101 帧、12.625 s）、
+同帧 GIF、poster PNG 与 JSON manifest。`ffprobe` 实测 MP4 为 101 帧，与源帧严格一致。
+这是单条真实生产轨迹的机制可视化，不承担跨 replica 的统计结论；概率与压实结论仍来自
+正式报告中的完整副本集。

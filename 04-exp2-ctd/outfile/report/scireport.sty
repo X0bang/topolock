@@ -1,0 +1,71 @@
+% ============================================================================
+%  scireport.sty —— 中文科研简报的样式与宏
+%
+%  只管版面，不管内容。正文写在 main.tex 里，一般不需要改这个文件。
+%
+%  用法（main.tex 里）：
+%      \documentclass[11pt, a4paper, fontset=fandol]{ctexart}
+%      \usepackage{scireport}
+%
+%  ⚠️ fontset 必须写在 \documentclass 的选项里。写成 \ctexset{fontset=...} 会报
+%     "CTeX fontset `fandol' has been loaded."，那时字体集已经装好，改不动了。
+%
+%  可选项：
+%      \usepackage[compact]{scireport}   段间距与浮动体更紧，适合压到 2 页
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{scireport}[2026/08/14 v1.0 中文科研简报样式]
+
+\newif\if@sr@compact\@sr@compactfalse
+\DeclareOption{compact}{\@sr@compacttrue}
+\ProcessOptions\relax
+
+\RequirePackage[margin=2.2cm]{geometry}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{amsmath}
+\RequirePackage{caption}
+\RequirePackage{hyperref}
+
+\hypersetup{colorlinks=true, allcolors=[rgb]{0.10,0.30,0.55}, pdfborder={0 0 0}}
+
+% 图注：小字号，标签加粗，比正文窄一点，与图之间留 4pt
+\captionsetup{font=small, labelfont=bf, width=0.95\textwidth, skip=4pt}
+
+\renewcommand{\arraystretch}{1.02}
+
+% 浮动体占比放宽。默认值下，两张整宽图会把正文全挤到后面去，
+% 中间留出大片空白，页数凭空多一页。
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+
+\if@sr@compact
+  \setlength{\parskip}{0.15em}
+\else
+  \setlength{\parskip}{0.4em}
+\fi
+
+% --- 宏 ---------------------------------------------------------------------
+
+% 结论句。放在结果一节的开头，让人一眼看到核心结论。
+%   \keypoint{不挤的时候……}
+\newcommand{\keypoint}[1]{\par\noindent\textbf{#1}\par}
+
+% 带小标题的段落。用于「对照。」「边界。」这类。
+%   \labelled{对照}{6 组不放置……}
+\newcommand{\labelled}[2]{\par\noindent\textbf{#1。} #2\par}
+
+% 表格下方的小字说明（表格用 center 环境而非 table 浮动体时用它）
+%   \tabnote{模型参数。力场取自 …}
+\newcommand{\tabnote}[1]{\vspace{0.15em}{\footnotesize #1\par}}
+
+% 文末小字（数据位置、算力等）
+%   \srendnote{两批模拟共 32 个 run……}
+%
+% ⚠️ 别把它命名成 \endnote... 之类：LaTeX 把 \end 开头的名字留给环境机制，
+%    定义 \endnote@like 会直接报 "Command \endnote@like already defined."
+\newcommand{\srendnote}[1]{\vspace{0.15em}{\footnotesize #1\par}}
+
+\endinput

@@ -9,6 +9,32 @@
 # 例外：结果报告是人写的、几 KB，是别人看这一步产出的入口，必须进版本库。
 # 轨迹和表格仍然不进 —— 它们由 spec.json 里的参数 + seed 完全可重跑。
 !**/outfile/report.md
+
+# 步骤 04 的正式科研简报与显式 CTD 动画是小型、可直接审阅的最终交付物。
+# 只解除这些精确路径；两条生产线的轨迹、restart 和日志仍由上面的 outfile 规则忽略。
+!04-exp2-ctd/outfile/report.pdf
+!04-exp2-ctd/outfile/report/
+04-exp2-ctd/outfile/report/*
+!04-exp2-ctd/outfile/report/Makefile
+!04-exp2-ctd/outfile/report/README.md
+!04-exp2-ctd/outfile/report/main.tex
+!04-exp2-ctd/outfile/report/scireport.sty
+!04-exp2-ctd/outfile/report/make_figures.py
+!04-exp2-ctd/outfile/report/figs/
+04-exp2-ctd/outfile/report/figs/*
+!04-exp2-ctd/outfile/report/figs/fig1_topology.pdf
+!04-exp2-ctd/outfile/report/figs/fig2_compaction.pdf
+!04-exp2-ctd/outfile/report/tables/
+04-exp2-ctd/outfile/report/tables/*
+!04-exp2-ctd/outfile/report/tables/topology_endpoint.tsv
+!04-exp2-ctd/outfile/report/tables/compaction_summary.tsv
+!04-exp2-ctd/outfile/video/
+04-exp2-ctd/outfile/video/*
+!04-exp2-ctd/outfile/video/README.md
+!04-exp2-ctd/outfile/video/explicit_ctd_M30_eps3.5_rep02.mp4
+!04-exp2-ctd/outfile/video/explicit_ctd_M30_eps3.5_rep02.gif
+!04-exp2-ctd/outfile/video/explicit_ctd_M30_eps3.5_rep02_poster.png
+!04-exp2-ctd/outfile/video/explicit_ctd_M30_eps3.5_rep02.json
 # 例外二：探针脚本是**代码**，被 plan.md / report.md 逐个按路径引用 ——
 # 不进版本库的话那些引用在别人 clone 出来的仓库里全是死链接。
 # ⚠️ 目录本身必须先解除忽略，否则 git 根本不会下降进去看里面的 *.py。
