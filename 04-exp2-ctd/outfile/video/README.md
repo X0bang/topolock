@@ -35,15 +35,15 @@ contour 彼此分离的片段。新版不是旧版的样式微调：它重新生
 
 - 中央橙色大球：持续跟踪的同一颗显式 binder；
 - 半透明浅橙球壳：生产势的 attraction cutoff，半径 `1.8σ`；
-- 蓝、绿、紫、橙 DNA tubes：四个固定 contour identities，颜色不会逐帧重排；
+- 蓝、绿、紫 DNA tubes：三个固定 contour identities，颜色不会逐帧重排；
 - 淡灰 DNA：局部环境，不承担 segment identity；
 - 淡橙小球：局部其他显式 protein particles；
-- 紫色虚线：该帧确实满足 `r<1.8σ` 的 binder–DNA contacts；
-- 右上角：whole-chain context，显示整条 1000-bead ring 与全部 protein particles；
+- 彩色大 beads：该帧确实位于 `r<1.8σ` 作用球内、正在受吸引的 DNA beads；
 - 右下角：真实 `2σ` scale bar。
 
-局部画面逐帧平移跟随 particle `#1023`，但不旋转、不缩放；whole-chain inset 每帧只去除
-DNA 质心平移，用于保留全局构象语境。相机投影、contour 颜色和显示窗口全程固定。
+视频不加标题栏，只保留左上角的机制图例。局部画面逐帧平移跟随 particle `#1023`，
+但不旋转、不缩放。相机投影、contour 颜色和
+显示窗口全程固定；因此画面中的 DNA 运动是它相对同一 binder 的真实运动。
 
 ## 重建
 
@@ -77,7 +77,7 @@ PyMOL 入口为
 - `explicit_ctd_M30_eps3.5_rep02_preview.png`：单帧布局预览（工作产物，不进 Git）。
 
 manifest 的七项自动 QA 全部通过：连续 multi-segment contact、Jaccard ≥0.6、固定颜色、
-contact line 距离判据、CTD 屏幕位置、1080p 与 `yuv420p`。`ffprobe` 实测编码后仍为 200 帧。
+放大 bead 的距离判据、CTD 屏幕位置、1080p 与 `yuv420p`。`ffprobe` 实测编码后仍为 200 帧。
 
 ## 科学表述边界
 

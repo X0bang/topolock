@@ -57,8 +57,9 @@ protein 之间出现陡升。这与 BIA 的定性预期一致。`topo-off` 对�
 `analysis/make_ctd_animation.py` 在全部 protein/window 上自动筛选事件，选中 particle #1023
 的 200 帧窗口（step 4132600–4172400）：每帧同时接触 3–6 个 contour-separated segments，
 contact-set 相邻 Jaccard 中位 0.806。新版用 `analysis/render_ctd_movie_pymol.py` 输出固定
-orthographic camera、固定 contour colors、显式 CTD sphere、`1.8σ` attraction shell、contact
-dashes 与 whole-chain inset；最终为 1920×1080、20 fps、200 帧、10 s。七项自动 QA 全部
+orthographic camera、固定 contour colors、显式 CTD sphere、`1.8σ` attraction shell，并把
+作用球内的 DNA beads 放大；按反馈删除标题栏，只保留机制图例。最终为
+1920×1080、20 fps、200 帧、10 s。七项自动 QA 全部
 通过，交付物和可重复命令见步骤根 `outfile/video/README.md`。
 
 这段视频的科学表述限于“一个代表性的显式 binder 同时接触多个 contour-separated DNA

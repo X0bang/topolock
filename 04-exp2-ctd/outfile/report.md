@@ -939,8 +939,9 @@ contour-separated DNA segments（min/median/max=3/4/6），contact beads 为 8/2
 相邻 contact-set Jaccard 中位 0.806。
 
 新版改用 PyMOL ray tracing：中央橙色 sphere 是显式 binder，半透明球壳是 `r_c=1.8σ`，
-四种颜色代表固定 contour identities，紫色虚线只在真实 `r<1.8σ` 时出现；右上角保留
-whole-chain context，右下角给出真实 `2σ` scale bar。局部相机只跟随同一 particle 平移，
+三种颜色代表固定 contour identities；只有真实进入 `r<1.8σ` 作用球的 DNA beads 才会
+放大。画面不加标题栏，只保留解释符号含义的机制图例；右下角给出真实 `2σ` scale bar。
+局部相机只跟随同一 particle 平移，
 不逐帧旋转或缩放。交付物位于 [`video/`](video/)：H.264/yuv420p MP4（1920×1080、20 fps、
 200 帧、10.0 s）、同源 GIF、poster PNG 与 JSON manifest。七项自动 QA 全部通过。
 

@@ -8,10 +8,9 @@
   "fixed_contour_anchor_beads_zero_based": [
     889,
     356,
-    402,
-    858
+    402
   ],
-  "fixed_contour_half_width_beads": 10,
+  "fixed_contour_half_width_beads": 9,
   "step_start": 4132600,
   "step_stop": 4172400,
   "n_frames": 200,
@@ -33,24 +32,24 @@
   "camera": {
     "fixed_basis_rows": [
       [
-        -0.2513250878659131,
-        0.6997411619745384,
-        0.6687286493397109
+        -0.11212133374360783,
+        0.21765215792773318,
+        0.9695650285921804
       ],
       [
-        0.4239666595977974,
-        -0.5415104509976177,
-        0.7259605381905012
+        0.8844514726555449,
+        -0.4229087277615284,
+        0.1972151122519858
       ],
       [
-        0.8701080230400571,
-        0.46597074768581725,
-        -0.16057176134813983
+        0.45296180748159376,
+        0.8796452387937574,
+        -0.14508568099740593
       ]
     ],
     "smooth_follow_radius_frames": 0,
     "tracked_binder_residual_xy_max_sigma": 0.0,
-    "orthographic_x_span_sigma": 18.0
+    "orthographic_x_span_sigma": 13.6
   },
   "encoding": {
     "width": 1920,
@@ -63,11 +62,11 @@
     "continuous_multisegment_contact_at_least_1p5_s": true,
     "adjacent_contact_jaccard_at_least_0p6": true,
     "fixed_segment_colours": true,
-    "all_contact_lines_require_r_lt_1p8_sigma": true,
+    "all_enlarged_contact_beads_require_r_lt_1p8_sigma": true,
     "tracked_binder_frame_displacement_at_most_0p5_sigma": true,
     "resolution_1920x1080": true,
     "pixel_format_yuv420p": true
   },
-  "scientific_caption": "Representative explicit binder simultaneously contacting multiple contour-separated DNA segments. Contact lines are drawn only for instantaneous distances r < 1.8 sigma.",
+  "scientific_caption": "Representative explicit binder simultaneously contacting multiple contour-separated DNA segments. Enlarged DNA beads are shown only for instantaneous distances r < 1.8 sigma.",
   "limitations": "One representative replica is shown. The movie demonstrates the implemented interaction and a sustained contact geometry; it is not an estimator of attraction strength or population frequency."
 }

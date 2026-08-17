@@ -8,7 +8,7 @@ therefore the independent dense visualisation continuation made by
 1. scans every protein and every 200-frame window;
 2. selects a sustained multi-segment contact event;
 3. assigns *fixed contour identities* to the contacted DNA regions;
-4. writes local and whole-chain PDB frames in a fixed camera basis;
+4. writes close-up PDB frames in a fixed camera basis;
 5. asks headless PyMOL to ray-trace the frames; and
 6. encodes an English-only 1920x1080 H.264 movie.
 
@@ -42,10 +42,10 @@ from topolock import datafile as df  # noqa: E402
 BOX_LENGTH = 160.0
 CONTACT_CUTOFF = 1.8
 CONTOUR_GAP = 8
-N_FIXED_SEGMENTS = 4
-SEGMENT_HALF_WIDTH = 10
-LOCAL_RADIUS = 8.5
-CAMERA_X_HALF = 9.0
+N_FIXED_SEGMENTS = 3
+SEGMENT_HALF_WIDTH = 9
+LOCAL_RADIUS = 6.0
+CAMERA_X_HALF = 6.8
 CAMERA_Y_HALF = CAMERA_X_HALF * 9.0 / 16.0
 
 
@@ -227,8 +227,8 @@ def _atom_line(record: str, serial: int, name: str, resn: str, chain: str,
 
 
 def _write_local_pdb(path: Path, dna: np.ndarray, proteins: np.ndarray, pi: int,
-                     follow: np.ndarray, basis: np.ndarray, membership: np.ndarray,
-                     anchors: list[int]) -> tuple[list[int], np.ndarray]:
+                     follow: np.ndarray, basis: np.ndarray,
+                     membership: np.ndarray) -> np.ndarray:
     local_dna = (dna - follow) @ basis.T
     local_prot = (proteins - follow) @ basis.T
     tracked = local_prot[pi]
@@ -237,11 +237,7 @@ def _write_local_pdb(path: Path, dna: np.ndarray, proteins: np.ndarray, pi: int,
     keep |= membership >= 0
 
     distances = np.linalg.norm(dna - proteins[pi], axis=1)
-    contact_targets: list[int] = []
-    for si in range(len(anchors)):
-        ids = np.flatnonzero(membership == si)
-        target = int(ids[np.argmin(distances[ids])])
-        contact_targets.append(target if distances[target] < CONTACT_CUTOFF else -1)
+    contact_mask = distances < CONTACT_CUTOFF
 
     lines: list[str] = []
     serial_of: dict[int, int] = {}
@@ -250,8 +246,7 @@ def _write_local_pdb(path: Path, dna: np.ndarray, proteins: np.ndarray, pi: int,
     for bead in np.flatnonzero(keep):
         segment = membership[bead]
         chain = chain_letters[segment] if segment >= 0 else "X"
-        contact_slot = next((i for i, b in enumerate(contact_targets) if b == bead), None)
-        name = f"Q{contact_slot + 1}" if contact_slot is not None else "D"
+        name = "Q" if contact_mask[bead] and segment >= 0 else "D"
         lines.append(_atom_line("ATOM", serial, name, "DNA", chain,
                                 int(bead) + 1, local_dna[bead]))
         serial_of[int(bead)] = serial
@@ -272,29 +267,7 @@ def _write_local_pdb(path: Path, dna: np.ndarray, proteins: np.ndarray, pi: int,
         serial += 1
     lines.append("END\n")
     path.write_text("".join(lines), encoding="ascii")
-    return contact_targets, tracked
-
-
-def _write_global_pdb(path: Path, dna: np.ndarray, proteins: np.ndarray, pi: int,
-                      basis: np.ndarray, scale: float,
-                      offset: np.ndarray) -> None:
-    centre = dna.mean(axis=0)
-    global_dna = ((dna - centre) @ basis.T) * scale + offset
-    global_prot = ((proteins - centre) @ basis.T) * scale + offset
-    lines: list[str] = []
-    for bead, xyz in enumerate(global_dna):
-        lines.append(_atom_line("ATOM", bead + 1, "G", "DNA", "G", bead + 1, xyz))
-    for bead in range(len(dna)):
-        lines.append(f"CONECT{bead + 1:5d}{(bead + 1) % len(dna) + 1:5d}\n")
-    serial = len(dna) + 1
-    for pj, xyz in enumerate(global_prot):
-        name = "SEL" if pj == pi else "PRO"
-        resn = "SEL" if pj == pi else "PRO"
-        lines.append(_atom_line("HETATM", serial, name, resn, "P", pj + 1,
-                                xyz, element="O" if pj == pi else "N"))
-        serial += 1
-    lines.append("END\n")
-    path.write_text("".join(lines), encoding="ascii")
+    return tracked
 
 
 def _font(size: int, *, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -310,17 +283,31 @@ def _annotate(path: Path, *, step: int, protein_id: int, n_segments: int,
     draw = ImageDraw.Draw(image, "RGBA")
     dark = (35, 43, 49, 255)
     muted = (83, 94, 103, 255)
-    draw.rounded_rectangle((42, 32, 1040, 150), radius=14,
-                           fill=(255, 255, 255, 225), outline=(214, 219, 223, 255), width=2)
-    draw.text((66, 48), "Explicit CTD-like binder", font=_font(36, bold=True), fill=dark)
-    draw.text((66, 96), "simultaneous contacts with contour-separated DNA segments",
-              font=_font(24), fill=muted)
+    # Compact explanatory key: no title bar.  The user should be able to infer
+    # the mechanism from the frame without learning PyMOL's visual conventions.
+    draw.rounded_rectangle((38, 34, 620, 252), radius=14,
+                           fill=(255, 255, 255, 228), outline=(214, 219, 223, 255), width=2)
+    draw.ellipse((62, 56, 94, 88), fill=(237, 107, 31, 255), outline=(184, 75, 13, 255), width=2)
+    draw.text((112, 57), "explicit CTD-like particle", font=_font(22, bold=True), fill=dark)
+    draw.ellipse((62, 101, 94, 133), fill=(255, 205, 151, 72),
+                 outline=(231, 158, 79, 255), width=3)
+    draw.text((112, 101), "attraction range  r < 1.8σ", font=_font(22), fill=dark)
+    for colour, yoff in (((46, 126, 184, 255), -5), ((42, 160, 112, 255), 0),
+                         ((143, 99, 184, 255), 5)):
+        draw.line((62, 163 + yoff, 96, 163 + yoff), fill=colour, width=8)
+    draw.text((112, 147), "three DNA contour segments", font=_font(22), fill=dark)
+    for x, colour in zip((68, 80, 92), ((46, 126, 184, 255),
+                                        (42, 160, 112, 255),
+                                        (143, 99, 184, 255))):
+        draw.ellipse((x - 7, 198, x + 7, 212), fill=colour)
+    draw.text((112, 188), "enlarged beads are being attracted", font=_font(22), fill=dark)
+    draw.text((62, 220), "reversible — no permanent bond", font=_font(19, bold=True), fill=muted)
+
     status = (f"particle {protein_id}   |   step {step:,}   |   "
-              f"{n_segments} segments, {n_contacts} DNA beads within 1.8σ")
-    draw.rounded_rectangle((42, height - 92, 1155, height - 34), radius=12,
+              f"{n_contacts} DNA beads currently inside the attraction range")
+    draw.rounded_rectangle((42, height - 92, 1100, height - 34), radius=12,
                            fill=(255, 255, 255, 225), outline=(214, 219, 223, 255), width=2)
     draw.text((64, height - 79), status, font=_font(22), fill=dark)
-    draw.text((width - 420, 46), "whole-chain context", font=_font(21, bold=True), fill=dark)
     # The camera spans 18 sigma horizontally, so this is a true 2-sigma scale bar.
     bar = round(width * 2.0 / (2 * CAMERA_X_HALF))
     x1, x2, y = width - 330, width - 330 + bar, height - 62
@@ -364,7 +351,7 @@ def make_animation(run_dir: Path, out_dir: Path, *, window: int, fps: int,
     tracked = _unwrap_track(mapped_proteins[start:stop, pi])
     # The dense dump grid (200 steps) is continuous enough to follow the same
     # physical particle directly.  Exact following keeps the CTD sphere at the
-    # visual origin; the whole-chain inset still shows the unpinned context.
+    # visual origin while the surrounding DNA moves relative to it.
     follow = tracked.copy()
     mapped_proteins = mapped_proteins[start:stop].copy()
     # Keep every protein on the same periodic image branch as the tracked binder.
@@ -377,41 +364,29 @@ def make_animation(run_dir: Path, out_dir: Path, *, window: int, fps: int,
     steps = dna_all.steps[start:stop]
     centre_frame = len(steps) // 2
     basis = _camera_basis(dna_frames[centre_frame], tracked[centre_frame], anchors)
-    max_extent = max(float(np.quantile(np.linalg.norm((d - d.mean(axis=0)) @ basis.T,
-                                                      axis=1), 0.995))
-                     for d in dna_frames)
-    global_scale = 2.25 / max_extent
-    global_offset = np.asarray([6.35, 3.05, -0.5])
-
     out_dir.mkdir(parents=True, exist_ok=True)
     work_dir = out_dir / "work_explicit_ctd"
     if work_dir.exists():
         shutil.rmtree(work_dir)
     local_dir = work_dir / "pdb_local"
-    global_dir = work_dir / "pdb_global"
     frame_dir = work_dir / "frames"
-    for directory in (local_dir, global_dir, frame_dir):
+    for directory in (local_dir, frame_dir):
         directory.mkdir(parents=True, exist_ok=True)
 
     frames = []
     tracked_residuals = []
     for fi, (step, dna, proteins) in enumerate(zip(steps, dna_frames, mapped_proteins)):
         local_pdb = local_dir / f"frame_{fi:04d}.pdb"
-        global_pdb = global_dir / f"frame_{fi:04d}.pdb"
-        targets, tracked_local = _write_local_pdb(
-            local_pdb, dna, proteins, pi, follow[fi], basis, membership, anchors
+        tracked_local = _write_local_pdb(
+            local_pdb, dna, proteins, pi, follow[fi], basis, membership
         )
-        _write_global_pdb(global_pdb, dna, proteins, pi, basis,
-                          global_scale, global_offset)
         tracked_residuals.append(float(np.linalg.norm(tracked_local[:2])))
         frames.append({
             "index": fi,
             "step": int(step),
             "local_pdb": str(local_pdb),
-            "global_pdb": str(global_pdb),
             "png": str(frame_dir / f"frame_{fi:04d}.png"),
             "ctd_xyz": tracked_local.tolist(),
-            "contact_slots": [i + 1 for i, target in enumerate(targets) if target >= 0],
             "n_segments": int(n_segments[pi, start + fi]),
             "n_contacts": int(n_contacts[pi, start + fi]),
         })
@@ -498,7 +473,7 @@ def make_animation(run_dir: Path, out_dir: Path, *, window: int, fps: int,
             "adjacent_contact_jaccard_at_least_0p6":
                 event_stats["adjacent_contact_jaccard_median"] >= 0.6,
             "fixed_segment_colours": True,
-            "all_contact_lines_require_r_lt_1p8_sigma": True,
+            "all_enlarged_contact_beads_require_r_lt_1p8_sigma": True,
             "tracked_binder_frame_displacement_at_most_0p5_sigma":
                 max(tracked_residuals) <= 0.5,
             "resolution_1920x1080": int(stream["width"]) == 1920
@@ -507,8 +482,8 @@ def make_animation(run_dir: Path, out_dir: Path, *, window: int, fps: int,
         },
         "scientific_caption": (
             "Representative explicit binder simultaneously contacting multiple "
-            "contour-separated DNA segments. Contact lines are drawn only for "
-            "instantaneous distances r < 1.8 sigma."
+            "contour-separated DNA segments. Enlarged DNA beads are shown only "
+            "for instantaneous distances r < 1.8 sigma."
         ),
         "limitations": (
             "One representative replica is shown. The movie demonstrates the "

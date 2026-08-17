@@ -42,15 +42,10 @@ def _configure_scene() -> None:
     cmd.set("ray_trace_mode", 0)
     cmd.set("ray_opaque_background", 1)
     cmd.set("opaque_background", 1)
-    cmd.set("dash_gap", 0.14)
-    cmd.set("dash_length", 0.14)
-    cmd.set("dash_radius", 0.045)
     cmd.set_color("dna_context", [0.66, 0.69, 0.72])
     cmd.set_color("ctd_orange", [0.93, 0.42, 0.12])
     cmd.set_color("ctd_shell", [1.00, 0.72, 0.42])
     cmd.set_color("other_protein", [0.75, 0.63, 0.53])
-    cmd.set_color("contact_dash", [0.52, 0.39, 0.69])
-    cmd.set_color("global_dna", [0.52, 0.56, 0.59])
     for chain, rgb in SEGMENT_COLOURS.items():
         cmd.set_color(f"segment_{chain}", rgb)
 
@@ -73,55 +68,40 @@ def _set_fixed_view(x_half: float, y_half: float) -> tuple[float, ...]:
 
 def _style_frame(frame: dict) -> None:
     cmd.load(frame["local_pdb"], "local", quiet=1)
-    cmd.load(frame["global_pdb"], "global", quiet=1)
 
     cmd.hide("everything", "all")
     cmd.show("sticks", "local and resn DNA")
     cmd.set("stick_radius", 0.125, "local and resn DNA")
     cmd.color("dna_context", "local and resn DNA and chain X")
-    cmd.set("stick_transparency", 0.76, "local and resn DNA and chain X")
+    cmd.set("stick_transparency", 0.88, "local and resn DNA and chain X")
     for chain in SEGMENT_COLOURS:
         cmd.color(f"segment_{chain}", f"local and resn DNA and chain {chain}")
         cmd.set("stick_radius", 0.17, f"local and resn DNA and chain {chain}")
-        cmd.set("stick_transparency", 0.12, f"local and resn DNA and chain {chain}")
+        cmd.set("stick_transparency", 0.18, f"local and resn DNA and chain {chain}")
+
+    # Every highlighted bead is physically inside r<1.8 sigma in this frame.
+    # Larger spheres make the discrete DNA contacts visible instead of leaving
+    # the viewer to infer them from overlapping tubes.
+    contact_beads = "local and resn DNA and name Q"
+    cmd.show("spheres", contact_beads)
+    cmd.alter(contact_beads, "vdw=0.29")
+    cmd.rebuild(contact_beads)
 
     cmd.show("spheres", "local and resn CTD")
-    cmd.alter("local and resn CTD", "vdw=0.88")
+    cmd.alter("local and resn CTD", "vdw=0.96")
     cmd.rebuild("local and resn CTD")
     cmd.color("ctd_orange", "local and resn CTD")
     cmd.show("spheres", "local and resn PRO")
-    cmd.alter("local and resn PRO", "vdw=0.28")
+    cmd.alter("local and resn PRO", "vdw=0.20")
     cmd.rebuild("local and resn PRO")
     cmd.color("other_protein", "local and resn PRO")
-    cmd.set("sphere_transparency", 0.58, "local and resn PRO")
+    cmd.set("sphere_transparency", 0.80, "local and resn PRO")
 
     cmd.pseudoatom("shell", pos=frame["ctd_xyz"], vdw=1.8)
     cmd.show("spheres", "shell")
     cmd.color("ctd_shell", "shell")
-    cmd.set("sphere_transparency", 0.82, "shell")
+    cmd.set("sphere_transparency", 0.84, "shell")
 
-    for slot in frame["contact_slots"]:
-        selection = f"local and resn DNA and name Q{slot}"
-        cmd.show("spheres", selection)
-        cmd.alter(selection, "vdw=0.23")
-        cmd.rebuild(selection)
-        name = f"contact_{slot}"
-        cmd.distance(name, "local and resn CTD", selection, quiet=1)
-        cmd.hide("labels", name)
-        cmd.color("contact_dash", name)
-
-    cmd.show("sticks", "global and resn DNA")
-    cmd.set("stick_radius", 0.032, "global and resn DNA")
-    cmd.color("global_dna", "global and resn DNA")
-    cmd.show("spheres", "global and resn PRO")
-    cmd.alter("global and resn PRO", "vdw=0.075")
-    cmd.rebuild("global and resn PRO")
-    cmd.color("other_protein", "global and resn PRO")
-    cmd.set("sphere_transparency", 0.42, "global and resn PRO")
-    cmd.show("spheres", "global and resn SEL")
-    cmd.alter("global and resn SEL", "vdw=0.16")
-    cmd.rebuild("global and resn SEL")
-    cmd.color("ctd_orange", "global and resn SEL")
 
 
 def main(job_path: Path) -> None:
