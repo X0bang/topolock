@@ -7,14 +7,14 @@
 > **流水线位置**：01 ✅ → 03 ✅ → **`04`** / 05 / 06 → 07 → 08 → 09
 > **对应计划文档**：三节 实验 2　**前一步**：[`03-H1-density/`](../03-H1-density/)　**判读在**：[`08-analysis/`](../08-analysis/)
 
-**代码已落地，尚未跑生产批次**（2026-08-15）。完整方案见 **[`plan.md`](plan.md)**，
+**两条模型线均已跑通并有正式 pilot 数据**（2026-08-17）。完整方案见 **[`plan.md`](plan.md)**，
 工程约定与实测的 LAMMPS 坑见 **[`CLAUDE.md`](CLAUDE.md)**。
 
-> 🔵 **2026-08-15 起有两条平行线，跑同一套骨架、只换"吸引从哪来"：**
+> 🔵 **本目录按两条平行线整理，跑同一套骨架、只换“吸引从哪来”：**
 >
 > | | restraint 线 | **Brackley 线**（新） |
 > |---|---|---|
-> | 入口 | `script/run_exp2_ctd.py` + `infile/exp2_ctd.yaml` | `script/run_brackley.py` + `infile/brackley.yaml` |
+> | 入口 | `CDT-implicit-spring-line/script/run_exp2_ctd.py` + `CDT-implicit-spring-line/infile/exp2_ctd.yaml` | `CDT-explicit-particles-line/script/run_brackley.py` + `CDT-explicit-particles-line/infile/brackley.yaml` |
 > | 吸引 | driver 记账的 `fix restrain` 谐振子，**盒子里没有蛋白粒子** | 真的放会扩散的蛋白珠（PNAS 110:E3605, 2013） |
 > | 扫描轴 | `n_bridges × k_offs` | `n_prots`（**浓度轴**），ε 固定 |
 > | 热力学自洽 / 参数可抄文献 / 有浓度轴 | ❌ ❌ ❌ | ✅ ✅ ✅ |
@@ -23,7 +23,10 @@
 > **为什么要两条**：restraint 线的四条不严谨根都在"桥由外部时钟驱动"，
 > 显式线全没有，代价是价数管不住。**互为对照，不是谁替代谁。**
 > 完整对照表、代码支点、压实扫描结果见 [`plan.md`](plan.md) **§11**。
-> `analysis/` 下三个脚本**两条线通用**（`driver.run_axes` 负责分辨）。
+> 两条线各自有 `infile/script/analysis/outfile`，入口和数据不会串线；底层
+> `lib/topolock/`、forcefield 与根目录的共享分析实现不复制。
+> 逐线说明见 [`CDT-implicit-spring-line/`](CDT-implicit-spring-line/) 和
+> [`CDT-explicit-particles-line/`](CDT-explicit-particles-line/)。
 
 ## 问什么
 
@@ -68,8 +71,9 @@ NC 2025 的 lump 里做压实的是 **condensin 的环挤出**，本模型没有
 `k_create` 跨 362× 的那一段。
 
 `φ_eff = N / (8·(√(5/3)·R_g)³)`，**与 03 的 φ 同尺**（已验：均匀实心球 R=13.57
-给出 0.05003 vs 03 的 0.05002）。定义写在
-[`analysis/compaction.py`](analysis/compaction.py) 的 docstring 里。
+给出 0.05003 vs 03 的 0.05002）。定义写在共享实现
+[`analysis/compaction.py`](analysis/compaction.py) 的 docstring 里；日常应从每条线自己的
+`analysis/compaction.py` wrapper 进入。
 
 ## 怎么跑
 
@@ -80,13 +84,17 @@ source ../tools/common.sh
 "${LAMMPS_PY}"   ../lib/tests/test_observables.py    # 51/51
 bash ../tools/check_portability.sh
 
-"${LAMMPS_PY}"   script/run_exp2_ctd.py --dry-run    # 默认先跑这个
-"${ANALYSIS_PY}" analysis/compaction.py --batch <批次>
+"${LAMMPS_PY}" CDT-implicit-spring-line/script/run_exp2_ctd.py --dry-run
+"${LAMMPS_PY}" CDT-explicit-particles-line/script/run_brackley.py --dry-run
+
+"${ANALYSIS_PY}" CDT-implicit-spring-line/analysis/compaction.py --batch P1
+"${ANALYSIS_PY}" CDT-explicit-particles-line/analysis/compaction.py --batch B-transition
 "${ANALYSIS_PY}" analysis/knot_rate.py --batch C-fine   # 04a，消费的是 03 的数据
-"${ANALYSIS_PY}" analysis/first_passage.py --batch <批次>   # 主可观测量：P_res(t)
+"${ANALYSIS_PY}" CDT-implicit-spring-line/analysis/first_passage.py --batch <批次>   # 主可观测量：P_res(t)
+"${ANALYSIS_PY}" CDT-explicit-particles-line/analysis/periodic_topology.py --batch <批次>
 ```
 
-参数在 [`infile/exp2_ctd.yaml`](infile/exp2_ctd.yaml)，扫描轴是
+参数在 [`CDT-implicit-spring-line/infile/exp2_ctd.yaml`](CDT-implicit-spring-line/infile/exp2_ctd.yaml)，扫描轴是
 **`n_bridges × k_offs`**（压实 × 驻留时间）。
 
 ## 验收
@@ -108,12 +116,13 @@ bash ../tools/check_portability.sh
 | `lib/topolock/ctd.py` + `lib/tests/test_ctd.py` | ✅ 30/30 |
 | `driver.py`：七个 `ctd_*` 字段、cycle 边界增删、续跑存桥、**制备协议** | ✅ `ctd_n_bridge=0` 时命令序列逐字不变 |
 | `lib/topolock/knot_typing.py` | ✅ 2026-08-15 从 03 提取（03 的输出逐字节不变） |
-| `script/run_exp2_ctd.py` | ✅ 418 run（384 生产 + 32 无桥对照 + 2 topo-off 自检） |
-| `infile/exp2_ctd.yaml` | ✅ 扫描轴 `n_bridges × k_offs` + 制备协议 |
-| `analysis/{compaction,knot_rate,first_passage}.py` | ✅ |
+| `CDT-implicit-spring-line/script/run_exp2_ctd.py` | ✅ P1：7 cells × 16 replicas，完整分析完成 |
+| `CDT-implicit-spring-line/infile/exp2_ctd.yaml` | ✅ 扫描轴 `n_bridges × k_offs` + 制备协议 |
+| `CDT-explicit-particles-line/script/run_brackley.py` | ✅ B-transition：主网格 32 replicas/cell 完成 |
+| 两线的 `analysis/` | ✅ 各自入口已隔离；共享 compaction 实现 |
 | 桥的抗张力标定（对上 1.5 pN） | 🟡 **已测出量级**：K=10 时屈服力 3–6 pN，比实验的 1.5 pN **偏硬 2–4 倍**。⚠️ K 同时决定成核，要二维扫 `(K, N_bridge)`；**在那之前不能说已按 1.5 pN 标定** |
-| `schedule.n_prod` | 🚧 仍是占位值，要先跑 pilot 标定 |
-| 生产批次 | 🚧 **未提交** |
+| `schedule.n_prod` | ✅ 当前两线均采用 `4e6` steps；新参数仍须复核 censoring/drift |
+| 正式参数扫描 | 🚧 pilot 已完成；扩大参数轴前先基于现有结果收窄网格 |
 
 > 🔴 **一条必须知道的物理**：体系在 `N_bridge ∈ [25, 75]` 上**双稳**
 > （伸展相 R_g≈29 / 压实相 R_g≈15–21，滞后最大 13.7）。

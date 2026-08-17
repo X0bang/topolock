@@ -135,6 +135,11 @@ def analysis_dir(stage: str) -> Path:
 def outfile_dir(stage: str) -> Path:
     """该步骤的输出根目录。
 
+    若当前入口设置了 ``TOPOLOCK_STAGE_OUT``，它就是这个步骤的**精确输出目录**。
+    这个窄作用域开关用于一个步骤内部有多条独立模型线的情况，例如步骤 04 的
+    explicit-particles / implicit-spring 两条线。入口脚本从自身位置设置它，因而
+    不依赖项目绝对路径，也不会影响其他步骤。
+
     默认落在 `<stage>/outfile`。若设了环境变量 `TOPOLOCK_OUT`，则改为
     `$TOPOLOCK_OUT/<目录名>` —— 轨迹动辄几十 GB，这个后门用来把产出
     搬到别的盘，不必改任何代码。（旧名 `TOPOLOCK_RUNS` 仍然认；空串按未设处理。）
@@ -144,6 +149,9 @@ def outfile_dir(stage: str) -> Path:
     设了环境变量时会把任意字符串（含 `""` 和绝对路径）直接当目录名用掉。
     """
     name = stage_dirname(stage)  # 先校验，非法阶段名在这里就炸
+    exact = os.environ.get("TOPOLOCK_STAGE_OUT")
+    if exact:
+        return Path(exact).expanduser().resolve()
     override = os.environ.get("TOPOLOCK_OUT") or os.environ.get("TOPOLOCK_RUNS")
     if override:
         return Path(override).expanduser().resolve() / name

@@ -140,7 +140,7 @@ v0.4 定的策略是"在 2 个 K 上各跑一遍，结论一致就不需要标�
 
 #### 对生产批次的直接后果
 
-`infile/exp2_ctd.yaml` 的 `n_bridges: [0, 10, 25, 50, 100]` **要改**：
+`CDT-implicit-spring-line/infile/exp2_ctd.yaml` 的 `n_bridges: [0, 10, 25, 50, 100]` **要改**：
 10 / 25 / 50 都在过渡区（攥不住），三个白跑。改成
 
 ```yaml
@@ -680,11 +680,11 @@ unknot at 3234200 via (152,740) sign +1  ->  reknot at 3234230 (152,740) sign -1
 | b3 | `driver.py`：`RunSpec` 七个字段 + cycle 边界增删 + `ctd_log.tsv` | ✅ `ctd_n_bridge=0` 时**命令序列逐字不变**（01 十条、03 十一条，实测） |
 | b4 | 续跑：`checkpoint.json` 存桥（含 `born_step`）+ 热重启路径拒绝 | ✅ 桥在 dump 里无足迹，`kind="frame"` 时直接抛异常而不是静默从零开始 |
 | b5 | `datafile.read_run_ctd_log()`（按 `# start_step` 锚点拼接） | ✅ |
-| b6 | `infile/exp2_ctd.yaml` | ✅ 轴改成 `n_bridges × k_offs`，`sphere_radii: [null]` |
+| b6 | `CDT-implicit-spring-line/infile/exp2_ctd.yaml` | ✅ 轴改成 `n_bridges × k_offs`，`sphere_radii: [null]` |
 | b7 | 桥的**抗张力标定**（对上 Wu et al. 的 1.5 pN） | 🟡 **已测出量级：K=10 偏硬 2–4 倍**，但 K 与成核耦合，要二维扫。详见下面 [b7 一节](#b7-桥的抗张力标定两次尝试都记在这里) |
-| b8 | `script/run_exp2_ctd.py`（约 620 行，照 03 的 `run_h1_density.py` 改） | ✅ 已独立验过 dry-run。**418 run** = 384 生产 + 32 无桥对照 + **2 个 topo-off 自检**。无桥档跨 k_off 去重省了 64 run；`--no-control` 不影响 topo-off（那是判据不是可选对照），另有 `--no-topo-off` |
+| b8 | `CDT-implicit-spring-line/script/run_exp2_ctd.py`（约 620 行，照 03 的 `run_h1_density.py` 改） | ✅ 已独立验过 dry-run。**418 run** = 384 生产 + 32 无桥对照 + **2 个 topo-off 自检**。无桥档跨 k_off 去重省了 64 run；`--no-control` 不影响 topo-off（那是判据不是可选对照），另有 `--no-topo-off` |
 | b9 | `analysis/compaction.py`：`φ_eff` 的测量与落盘 + 桥的实测 τ_res | ✅ 尺子已验（均匀实心球 R=13.57 → 0.05003 vs 03 的 0.05002）；**已在真实 driver 产物上跑通**，顺带验出 **τ_res 实测/名义 = 0.90** —— `k_off` 的时钟按设计工作，桥没被候选耗尽饿着 |
-| b10 | `analysis/first_passage.py`（生存分析，处理右删失） | ✅ 已写。持久性窗口 δ + 右删失 + Kaplan–Meier `P_res(t)` + 带删失的指数 MLE。逻辑单验过（抖动滤除、删失、初态有结剔除、KM/MLE 数值） |
+| b10 | `CDT-implicit-spring-line/analysis/first_passage.py`（生存分析，处理右删失） | ✅ 已写。持久性窗口 δ + 右删失 + Kaplan–Meier `P_res(t)` + 带删失的指数 MLE。逻辑单验过（抖动滤除、删失、初态有结剔除、KM/MLE 数值） |
 
 > ✅ **b10 的阻塞已解除（2026-08-15，用户授权改 03）**：判型逻辑已提取到
 > **`lib/topolock/knot_typing.py`**（`type_run` / `knot_labels` / `traj_labels` /
@@ -863,7 +863,7 @@ N_bridge=50、K=10，从存盘的压实构型出发，每档 6×10⁵ 步、**�
 与滞后实验完全自洽：下行支 N=50 停在 **20.4**、N=75 到 **15.4 且仍在降**。
 **维持阈值在 75–100 条桥之间**，跟自发成核阈值（同样是 75–100）撞在一起。
 
-**对生产批次的直接后果**：`infile/exp2_ctd.yaml` 现在的
+**对生产批次的直接后果**：`CDT-implicit-spring-line/infile/exp2_ctd.yaml` 现在的
 `n_bridges: [0, 10, 25, 50, 100]` **网格偏低** —— 五个点里只有 100 那个落在稳定压实相，
 其余大半在过渡区。要测"压实态的打结速率"，网格应当上移到
 **`[0, 50, 75, 100, 150, 200]`** 之类。⚠️ 但**别直接改** ——
@@ -1070,8 +1070,8 @@ and genome organization》，PNAS 110:E3605 (2013)。
 |---|---|
 | `../forcefield/ff_brackley2013.lam` | 力场。type 1/4/5 的三行 **逐字照抄** `ff_nar2022.lam`，末尾加 type 6 的两行 |
 | `build_ring.add_proteins()` | 往已有 data 文件追加 `n_prot` 个蛋白珠 |
-| `outfile/probes/smoke_brackley.py` | 冒烟测试，**13/13 通过** |
-| `outfile/probes/probe_brackley_compact.py` | `(N_prot, ε_P)` 压实扫描 |
+| `CDT-explicit-particles-line/outfile/probes/smoke_brackley.py` | 冒烟测试，**13/13 通过** |
+| `CDT-explicit-particles-line/outfile/probes/probe_brackley_compact.py` | `(N_prot, ε_P)` 压实扫描 |
 
 🔴 **为什么另起一个力场文件，而不是"在 driver 里叠 `hybrid/overlay`"**（那是 `CLAUDE.md`
 写的常规做法）：`pair_style` 是**全局唯一**的命令，**重发一次会清空所有已设的 `pair_coeff`**。
@@ -1158,7 +1158,7 @@ Brackley 线的手柄是**先跑更深的 `ε_prep`、再一条 `pair_coeff` 换
 
 - 🔄 `probe_brackley_compact.py`：`M ∈ {200,600,1500,3000}` × `ε_P ∈ {3,4,6}`，
   各 3×10⁶ 步，topo 关。判据同 restraint 线：**后半段 vs 前半段漂移 |Δ| ≤ 5%** 才算稳态。
-- ⬜ `script/run_brackley.py` + `infile/brackley.yaml`：照 `run_exp2_ctd.py` 的形状
+- ⬜ `CDT-explicit-particles-line/script/run_brackley.py` + `CDT-explicit-particles-line/infile/brackley.yaml`：照 `run_exp2_ctd.py` 的形状
   （`--dry-run` 默认先给用户看 / `--batch` / `--jobs` / `--replicas` / `--n-prod` / `--resume`）。
 - ⬜ 验收第一条要在**显式蛋白条件下重跑**：蛋白是新的几何机制，
   它有没有制造假阳性穿越只有 `topo_enabled=False` 那一档能查出来。
@@ -1220,7 +1220,7 @@ Brackley 线的手柄是**先跑更深的 `ε_prep`、再一条 `pair_coeff` 换
 
 ## 11.8 零机时检验：**"打结那一刻 R_g 会收缩"这条预言，现有数据不支持**（2026-08-15）
 
-`outfile/probes/probe_rg_at_knot.py`，跑在 P-pilot 上，**没有新跑一步 MD**。
+`CDT-implicit-spring-line/outfile/probes/probe_rg_at_knot.py`，跑在 P-pilot 上，**没有新跑一步 MD**。
 这是 §「由此产生的一条待办（零机时）」那条挂了很久的检验。
 
 ### 瞬时版：测不出东西，**而且原因是物理的不是统计的**
@@ -1264,7 +1264,7 @@ Brackley 线的手柄是**先跑更深的 `ε_prep`、再一条 `pair_coeff` 换
 
 ## 11.9 ✅ 验收第一条：显式蛋白**不制造假阳性穿越**（2026-08-15）
 
-`outfile/probes/probe_brackley_falsepos.py`，M=500、ε=3.0、制备 ε=6×5×10⁵ 步、
+`CDT-explicit-particles-line/outfile/probes/probe_brackley_falsepos.py`，M=500、ε=3.0、制备 ε=6×5×10⁵ 步、
 生产 3×10⁵ 步、`passage_every=10`：
 
 | 条件 | 取样区间 | **检出穿越** |
@@ -1364,7 +1364,7 @@ M=150–250 每个 run 检出 177–246 万次，而 restraint 线的 P-pilot �
 - 完成情况：**114/114 成功，0 failed**。
 - 实际墙钟：**11.3 h**（dry-run 估计 6.4 h；说明并发下吞吐模型明显偏乐观）。
 - `topo-off`：两个副本均为 **0 passages**，再次通过“桥联本身不制造假穿越”的验收。
-- 生产数据：`outfile/P1/`；派发日志：`outfile/probes/P1.log`。
+- 生产数据：`CDT-implicit-spring-line/outfile/P1/`；派发日志：`CDT-implicit-spring-line/outfile/probes/P1.log`。
 
 下一步是对 `P1` 做 `compaction.py`、knot typing、`first_passage.py` 和 `knot_rate.py`，
 并用 Kaplan–Meier 曲线而不是单指数反解作为主结果。
@@ -1378,7 +1378,7 @@ M=150–250 每个 run 检出 177–246 万次，而 restraint 线的 P-pilot �
 
 分析时修掉一处汇总错误：topo-off 自检原来会混入生产格点，令 100/0.02 的
 副本数从 16 变成 18。现在逐 run 输出保留自检，但格点平均排除 `topo_enabled=false`。
-原始汇总：`outfile/P1/compaction.tsv`。
+原始汇总：`CDT-implicit-spring-line/outfile/P1/compaction.tsv`。
 
 ### 12.2 首达与 rate 结论
 
@@ -1394,12 +1394,12 @@ M=150–250 每个 run 检出 177–246 万次，而 restraint 线的 P-pilot �
 线**没有检测到独立于 compaction 的长驻留促进效应**；不能把真实 CTD 机制据此
 判死，必须由显式 Brackley 线复核。
 
-输出：`outfile/P1/first_passage.tsv`、`outfile/P1/ctd_knot_rate.tsv`。
+输出：`CDT-implicit-spring-line/outfile/P1/first_passage.tsv`、`CDT-implicit-spring-line/outfile/P1/ctd_knot_rate.tsv`。
 
 ## 13. `B-down`：Brackley 低浓度 down-branch 重扫（2026-08-16，运行中）
 
 为修正 §11.10 暴露的历史依赖，新建可复现配置
-`infile/brackley_down_pilot.yaml`，固定 `eps_P=3.5`，使用与拟议生产批次完全相同的
+`CDT-explicit-particles-line/infile/brackley_down_pilot.yaml`，固定 `eps_P=3.5`，使用与拟议生产批次完全相同的
 down-branch 制备（`eps_prep=6.0`、`prep_steps=1e6`），扫描
 `N_prot=[50,75,100,125,150]`，每点 4 副本，`n_prod=2e6`。共 20 runs、20 并发；
 已有 B-pilot 的无蛋白与 topo-off 验收不重复。dry-run 估计约 50.5 min。
@@ -1434,7 +1434,7 @@ nonspecific binders”，并不是“每个显式 topo II 粒子都携带 cataly
 百万 recrossings 下几乎立即饱和。因此 Brackley 线不能机械复制 restraint 的逐事件
 存储口径。
 
-新建 `infile/brackley_periodic_pilot.yaml`：MD、soft topo、制备和副本骨架不变，
+新建 `CDT-explicit-particles-line/infile/brackley_periodic_pilot.yaml`：MD、soft topo、制备和副本骨架不变，
 只关闭被动的 passage observer（`passage.every=null`），改为每 1e4 步保存 DNA
 snapshot。扫描 M=50/75/100，各 4 副本，`n_prod=4e6`，共 12 runs/12 并发。
 这同时测试 4e6 时的 compaction stationarity，并为 bounded-storage 的
@@ -1455,7 +1455,7 @@ M50 首达 30k–190k，M75 10k–20k，M100 20k–50k。
 
 ### 13.4 `B-transition`（完成）
 
-配置 `infile/brackley_transition_pilot.yaml`：M=[0,10,20,30,40,50]，每点 8 副本，
+配置 `CDT-explicit-particles-line/infile/brackley_transition_pilot.yaml`：M=[0,10,20,30,40,50]，每点 8 副本，
 相同 `eps=3.5` / down-branch / periodic-10k / `n_prod=4e6` 协议。48 runs、24 并发、
 两波；目标是定位 `P_res` 从 0 到 1 的浓度转变，而非继续扫描已饱和密相。
 
@@ -1472,7 +1472,7 @@ burn-in=2e6 后，组均 `phi_eff` 随 M=0/10/20/30/40/50 为
 
 ### 13.5 periodic topology 结果与正式扩充决策
 
-`analysis/periodic_topology.py --batch B-transition` 已完成。主终点定义为生产终点前
+`CDT-explicit-particles-line/analysis/periodic_topology.py --batch B-transition` 已完成。主终点定义为生产终点前
 连续 `persist=1e5` 步的所有 10k-snapshot 均保持 knotted；辅助量为曾达到同样持续
 判据的 `ever_durable` 和 burn-in=2e6 后的 `late_occupancy`。
 

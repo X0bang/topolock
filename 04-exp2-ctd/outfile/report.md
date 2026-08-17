@@ -4,12 +4,18 @@
 > **不熟悉这个项目？先读这三份**：[`TopoLock-Projecr-Plan.md`](../../TopoLock-Projecr-Plan.md) 科学问题与实验设计｜[`CLAUDE.md`](../../CLAUDE.md) 工程约定与踩过的坑｜[`目录与命名约定.md`](../../目录与命名约定.md) 目录结构与命名规则
 <!-- 背景导航 -->
 
-**日期**：2026-08-16　**状态**：restraint 正式批次 `P1` 已完成；Brackley 显式线已定位浓度转变区，正在扩充统计功效
+**日期**：2026-08-17　**状态**：implicit-spring 的 `P1` 与 explicit-particles 的
+`B-transition` 均已完成；两条线已物理分目录
 
 > 🔵 **2026-08-15 下午起，04 有两条平行线。** 本报告的第 1–5 节写的是
 > **restraint 线**（`fix restrain` 谐振子桥）。第 6 节那条方法学局限催生了
 > 第二条线 —— **Brackley 线**（显式桥联蛋白），已跑通，见 **[§9](#9-brackley-线显式桥联蛋白2026-08-15-新开)**。
 > 两条线跑同一套骨架、只换"吸引从哪来"，**互为对照，不是谁替代谁**。
+
+> **目录索引**：implicit spring 的输入、入口、分析和数据统一位于
+> [`CDT-implicit-spring-line/`](../CDT-implicit-spring-line/)；explicit particles 统一位于
+> [`CDT-explicit-particles-line/`](../CDT-explicit-particles-line/)。本报告保留跨线对账，
+> 每条线自己的阶段摘要分别见其 `outfile/report.md`。
 **方案文档**：[`../plan.md`](../plan.md)（v0.4，含全部否定结果与重做方案）
 **工程约定**：[`../CLAUDE.md`](../CLAUDE.md)（十条实测的 LAMMPS 约束）
 
@@ -88,11 +94,11 @@ build_plain_ring（无结环）
 | `lib/topolock/driver.py` | +约 90 | 9 个 `ctd_*` 字段、cycle 边界增删、续跑存桥、制备协议 |
 | `lib/topolock/datafile.py` | +约 35 | `read_run_ctd_log()`，按 `# start_step` 锚点拼接 |
 | `lib/topolock/observables.py` | +约 150 | `state_timeline` / `knot_rates`（速率版可观测量） |
-| `04-exp2-ctd/script/run_exp2_ctd.py` | 约 660 | 派发器。322 run（改网格后） |
-| `04-exp2-ctd/infile/exp2_ctd.yaml` | — | 参数，含全部取值依据 |
+| `04-exp2-ctd/CDT-implicit-spring-line/script/run_exp2_ctd.py` | 约 660 | 派发器。322 run（改网格后） |
+| `04-exp2-ctd/CDT-implicit-spring-line/infile/exp2_ctd.yaml` | — | 参数，含全部取值依据 |
 | `04-exp2-ctd/analysis/compaction.py` | 约 220 | `φ_eff` 测量 + 桥的实测 τ_res |
 | `04-exp2-ctd/analysis/knot_rate.py` | 约 300 | 速率版 `k_create`（消费 03 的数据） |
-| `04-exp2-ctd/analysis/first_passage.py` | 约 260 | 首达 + 右删失 + Kaplan–Meier |
+| `04-exp2-ctd/CDT-implicit-spring-line/analysis/first_passage.py` | 约 260 | 首达 + 右删失 + Kaplan–Meier |
 
 **回归状态**：`test_ctd` 30/30、`test_observables` 51/51、`test_passage` 64/64、
 `test_kmt` 29/29（分析环境）、`check_portability.sh` 绿；
@@ -475,7 +481,9 @@ Level 1 的用途是标定 kernel，不是直接跑到实验时标。
 
 ## 7. 图怎么画、数据在哪
 
-**所有探针脚本与日志已归档到 [`probes/`](probes/)**（28 个文件）。
+所有探针已按模型归档到
+[`CDT-implicit-spring-line/outfile/probes/`](../CDT-implicit-spring-line/outfile/probes/) 与
+[`CDT-explicit-particles-line/outfile/probes/`](../CDT-explicit-particles-line/outfile/probes/)。
 ⚠️ `outfile/` 除本报告外都被 gitignore，但文件在磁盘上；
 **本报告第 4、5 节的数字已全部写出，不依赖它们存活**。
 
@@ -486,7 +494,7 @@ Level 1 的用途是标定 kernel，不是直接跑到实验时标。
 | **F3** 维持阈值 | 漂移% vs `N_bridge`，两个 K | `probes/hold.log`（`HOLD\tK\tN\tseed\t前半\t后半\t漂移\t轨迹`） | 折线；**±5% 画成灰带**；带内 = 稳态可用。第 8 列是完整 R_g 轨迹，可做插图 |
 | **F4** 抗张力 | `R_g,⊥` vs 张力(pN)，四个 K | `probes/arms.log`（第二次）、`probes/Kscan.log`（第三次，`ARM\tK\tseed\t张力\tR_g\tR_g⊥\t活桥`） | 折线 + SEM；**竖线标 1.5 pN**。⚠️ 必须在图注写明"下降 = 团散开"，方向反直觉 |
 | **F5** 速率 vs 密度 | `k_create` vs `φ`，对比 `P_knot` | `03-H1-density/outfile/C-fine/knot_rate.tsv` | **双纵轴或双子图**：左 `k_create`（对数轴，跨 362×），右 `P_knot`（线性，跨 7×）。这张图的全部说服力在于**两条曲线的跨度对比** |
-| **F6** 首达曲线 | `P_res(t)` Kaplan–Meier | 待生产批次；`analysis/first_passage.py` 自动出 | 阶梯图，按 `(N_bridge, k_off)` 分组；纵轴 0–1。**这是与实验直接可比的那张**（对应抗蛋白酶比例） |
+| **F6** 首达曲线 | `P_res(t)` Kaplan–Meier | 待生产批次；`CDT-implicit-spring-line/analysis/first_passage.py` 自动出 | 阶梯图，按 `(N_bridge, k_off)` 分组；纵轴 0–1。**这是与实验直接可比的那张**（对应抗蛋白酶比例） |
 | **F7** 催化对照 | `R_g` 时间序列，topo on/off | `probes/topo_effect.log` | 两条重合的曲线；**重合本身就是结论**，图注要点明这复现了 `Y803F` 表型 |
 | **F8** 生产段稳态 | `R_g` 时间序列，4 个种子 | `probes/path.log`（第 6 字段是完整轨迹） | 四条细线 + 粗均值线；标注"四种子平均漂移 +0.65%" |
 
@@ -494,9 +502,9 @@ Level 1 的用途是标定 kernel，不是直接跑到实验时标。
 
 | 路径 | 内容 |
 |---|---|
-| `04-exp2-ctd/outfile/P-pilot/` | 14 个 run 的完整产物 + `compaction.tsv` |
-| `04-exp2-ctd/outfile/P-pilot/*/spec.json` | 每个 run 的完整参数 + 环境 |
-| `04-exp2-ctd/outfile/P-pilot/*/ctd_log.tsv` | 桥的建/断事件（step, action, fid, i, j, age） |
+| `04-exp2-ctd/CDT-implicit-spring-line/outfile/P-pilot/` | 14 个 run 的完整产物 + `compaction.tsv` |
+| `04-exp2-ctd/CDT-implicit-spring-line/outfile/P-pilot/*/spec.json` | 每个 run 的完整参数 + 环境 |
+| `04-exp2-ctd/CDT-implicit-spring-line/outfile/P-pilot/*/ctd_log.tsv` | 桥的建/断事件（step, action, fid, i, j, age） |
 | `03-H1-density/outfile/C-fine/knot_rate.{tsv,png}` | 04a 的产出（速率 vs 密度） |
 | `04-exp2-ctd/paper/` | 8 篇文献 PDF + NC 2025 的 Supplementary 与 16 个 Source Data xlsx |
 
@@ -533,7 +541,7 @@ Level 1 的用途是标定 kernel，不是直接跑到实验时标。
 - 结果：**114/114 成功，0 failed，实际墙钟 11.3 h**。
 - 两个 topo-off run 的 passages 都是 **0**；说明 restraint 和压实态本身没有绕过
   WCA/检测器制造假阳性。
-- 原始数据：`outfile/P1/<tag>/`；完成日志：`outfile/probes/P1.log`；每个 run 的
+- 原始数据：`CDT-implicit-spring-line/outfile/P1/<tag>/`；完成日志：`CDT-implicit-spring-line/outfile/probes/P1.log`；每个 run 的
   `spec.json`、`traj.lammpstrj`、`passage_log.tsv`、`ctd_log.tsv`、
   `passage_frames.f32` 与 `restart.4000000.lmp` 均已落盘。
 
@@ -560,8 +568,8 @@ dry-run 曾估计约 6.4 h，而实测为 11.3 h。差异说明此前把单 work
 覆盖了步骤 03 实测的 `φ≈0.005–0.03` 区间。第二，`tau_res` 的实测/名义比为
 1.00–1.02，说明 restart、bridge carry-over 和断开时钟没有把主轴弄丢。
 
-数据位于 `outfile/P1/compaction.tsv`，逐 run 输出与命令记录位于
-`outfile/probes/P1_compaction.log`。计算定义为
+数据位于 `CDT-implicit-spring-line/outfile/P1/compaction.tsv`，逐 run 输出与命令记录位于
+`CDT-implicit-spring-line/outfile/probes/P1_compaction.log`。计算定义为
 `φ_eff=N/[8(sqrt(5/3)R_g)^3]`。绘图时应以 `(N_bridge,k_off)` 分组，在横轴放
 `N_bridge`、纵轴放 `φ_eff`，显示 16 个独立副本散点和组均值/置信区间，不能只画
 均值折线，因为相同格点的 compaction dispersion 是结果的一部分。
@@ -595,13 +603,13 @@ dry-run 曾估计约 6.4 h，而实测为 11.3 h。差异说明此前把单 work
 
 `persist` 仍是重要的 operational definition：从 1000 提到 10000 步时，有桥格
 KM median 可增加约 1–2 倍。因此主文必须展示 `δ=0/1000/10000` 敏感性，不能把
-1000 当作天然常数。数据：`outfile/P1/first_passage.tsv`；日志：
-`outfile/probes/P1_first_passage.log`。正式图应运行不带 `--no-plot` 的
-`analysis/first_passage.py`，绘制 `P_res(t)=1-S(t)` 阶梯曲线并标出删失。
+1000 当作天然常数。数据：`CDT-implicit-spring-line/outfile/P1/first_passage.tsv`；日志：
+`CDT-implicit-spring-line/outfile/probes/P1_first_passage.log`。正式图应运行不带 `--no-plot` 的
+`CDT-implicit-spring-line/analysis/first_passage.py`，绘制 `P_res(t)=1-S(t)` 阶梯曲线并标出删失。
 
 ### 9.5 knot creation/removal rate：当前 restraint 模型没有给出独立的长驻留收益
 
-新增 `analysis/ctd_knot_rate.py`，专门按步骤 04 的 `(N_bridge,k_off)` 轴汇总；
+新增 `CDT-implicit-spring-line/analysis/ctd_knot_rate.py`，专门按步骤 04 的 `(N_bridge,k_off)` 轴汇总；
 原 `knot_rate.py` 继续只处理步骤 03 的 `φ` 轴，避免静默混轴。计数先跨副本 pooling
 再除以 dwell time，并以副本 bootstrap 给出 95% CI：
 
@@ -629,7 +637,7 @@ Brackley 显式粒子线必须继续，它是区分“真实显式吸附动力�
 重排伪效应”的必要对照。
 
 `persist=10000` 会把绝对 rate 降低约 2–3 倍，但短驻留更快的方向不变。数据：
-`outfile/P1/ctd_knot_rate.tsv`；日志：`outfile/probes/P1_knot_rate.log`。
+`CDT-implicit-spring-line/outfile/P1/ctd_knot_rate.tsv`；日志：`CDT-implicit-spring-line/outfile/probes/P1_knot_rate.log`。
 | 4 | ~~是否改用显式粒子~~ | ✅ **已做**，作为**第二条平行线**而不是替换。见 [§9](#9-brackley-线显式桥联蛋白2026-08-15-新开)。走 Brackley **2013 的各向同性版**而不是 2020 patchy 刚体（后者要换整套积分路径，不该和"显式化"捆在一起做） |
 | 5 | `_THROUGHPUT` 补 (24, 850) | 未做。当前 dry-run 在 24 并发处高估 |
 | 6 | 结型 ↔ 链尺寸耦合的直接检验 | ✅ **已做，否定**（`probe_rg_at_knot.py`，零机时）。瞬时版**问法本身是错的**（事件帧只隔 10 步，R_g 弛豫时标 10⁴–10⁵ 步，差四个量级）；平衡版符号与预言相反但只有 2 条 run 够格。🔴 **副产物才是重点**：14 条 run 里只有 2 条同时见过有结与无结态，其余全程一个态 —— `P_create` 的分母不存在。详见 `../plan.md` §11.8 |
@@ -644,7 +652,7 @@ Brackley 显式粒子线必须继续，它是区分“真实显式吸附动力�
 制备后会过度压实。因此现已提交 `B-down`：`eps_P=3.5`、
 `eps_prep=6.0` 持续 `1e6` steps、`N_prot=[50,75,100,125,150]`、每点 4 副本、
 `n_prod=2e6`，共 20 runs/20 并发。配置固化在
-`infile/brackley_down_pilot.yaml`，数据写入 `outfile/B-down/`。
+`CDT-explicit-particles-line/infile/brackley_down_pilot.yaml`，数据写入 `CDT-explicit-particles-line/outfile/B-down/`。
 
 本轮不是正式科学比较，而是 production-grid calibration。验收顺序为：先检查
 `|R_g drift|<=5%`，再要求 `phi_eff` 落入步骤 03 已验证的 0.005–0.03 区间，最后
@@ -678,8 +686,8 @@ binders”，而非“多个带 CTD 的完整 topo IIα 粒子”。它解决了
 thermodynamic consistency 与浓度轴问题，却尚未把 binder 与 catalytic core
 tether 成同一分子；所以百万 passages 不能直接解释成真实 topo IIα turnover。
 
-数据：`outfile/B-down/compaction.tsv`、`outfile/probes/B-down_compaction.log`，
-逐 run passage 数据在 `outfile/B-down/<tag>/passage_log.tsv`。
+数据：`CDT-explicit-particles-line/outfile/B-down/compaction.tsv`、`CDT-explicit-particles-line/outfile/probes/B-down_compaction.log`，
+逐 run passage 数据在 `CDT-explicit-particles-line/outfile/B-down/<tag>/passage_log.tsv`。
 
 #### 存储约束与 periodic pilot
 
@@ -690,7 +698,7 @@ tether 成同一分子；所以百万 passages 不能直接解释成真实 topo 
 已提交 `B-periodic`：保持显式蛋白、down-branch 制备、soft topo relocation 与
 4e6 生产段不变，仅关闭被动 passage recorder，改为每 1e4 步保存一次 DNA snapshot。
 格点为 M=50/75/100，各 4 副本，共 12 runs/12 并发。配置：
-`infile/brackley_periodic_pilot.yaml`；输出：`outfile/B-periodic/`。该批次将回答
+`CDT-explicit-particles-line/infile/brackley_periodic_pilot.yaml`；输出：`CDT-explicit-particles-line/outfile/B-periodic/`。该批次将回答
 两件事：4e6 是否足以稳定 compaction，以及 bounded periodic sampling 是否足以
 定义可复现的 `P_knot(t)` 与持久状态。
 
@@ -706,7 +714,7 @@ M50 首达 30k–190k，M75 为 10k–20k，M100 为 20k–50k。故 M=50–100 
 
 已提交 `B-transition`：M=[0,10,20,30,40,50]，每点 8 副本，保持同一
 down-branch、periodic-10k、`n_prod=4e6` 协议；48 runs/24 并发。配置在
-`infile/brackley_transition_pilot.yaml`。本轮的决策量是每个浓度的 durable-knot
+`CDT-explicit-particles-line/infile/brackley_transition_pilot.yaml`。本轮的决策量是每个浓度的 durable-knot
 阳性比例和 compaction 相分数，而不是百万 passage 的逐事件 rate。
 
 `B-transition` 现已 48/48 MD 完成，0 hard error；48/48 periodic trajectories
@@ -718,7 +726,7 @@ down-branch、periodic-10k、`n_prod=4e6` 协议；48 runs/24 并发。配置在
 
 ### 9.7 `B-transition` periodic topology：转变位于 M=10–30
 
-新增 `analysis/periodic_topology.py`，把 periodic snapshots 上的拓扑读出固定为三个
+新增 `CDT-explicit-particles-line/analysis/periodic_topology.py`，把 periodic snapshots 上的拓扑读出固定为三个
 互不混淆的 operational observables：
 
 1. `ever_durable`：第一次出现 knotted，且随后 `persist=100000` 步内每个已采样
@@ -748,7 +756,7 @@ snapshot 就提前记阳性。4 个合成边界测试全部通过。
 **不能**把某个 M 直接标成 EQ/WT：M 是盒中 generic binder 数，当前模型也还没有
 把 binder 与 catalytic core tether 成完整 topo IIα。
 
-原始输出：`outfile/B-transition/periodic_topology_runs.tsv`（逐副本）、
+原始输出：`CDT-explicit-particles-line/outfile/B-transition/periodic_topology_runs.tsv`（逐副本）、
 `periodic_topology_summary.tsv`（格点汇总）和 `periodic_p_res.tsv`（随时间的主终点
 曲线）。正式图应画：横轴 M、纵轴 `endpoint_resistant`，显示单个格点的 Wilson CI；
 另画 `periodic_p_res.tsv` 的阶梯/点线时间曲线。不要把分类浓度点用平滑曲线连接成
@@ -763,7 +771,7 @@ snapshot 就提前记阳性。4 个合成边界测试全部通过。
 12 路 `B-periodic`，因此在 checkpoint 边界停止并改成 **12 并发续跑**。停止时已有
 109 个全批次目录到达终点，16 个运行中 checkpoint 均有效（0.23e6–3.83e6）；
 续跑未改 seed、力场、制备或生产协议。派发日志：
-`outfile/probes/B-transition_expand.log` 与 `B-transition_expand12.log`。
+`CDT-explicit-particles-line/outfile/probes/B-transition_expand.log` 与 `B-transition_expand12.log`。
 
 #### 32 副本正式结果（2026-08-17）
 
@@ -814,7 +822,7 @@ persistence window，而不是在三张表里挑最像实验的一列。
 13/32、12/32、16/32、9/32、12/32，说明 4e6 窗口仍含慢构象涨落。因此这里报告的是
 严格相同 protocol 下的 fixed-time endpoint，而不是宣称每个副本已达到热力学平衡。
 
-数据：主结果 `outfile/B-transition/periodic_topology_{runs,summary}.tsv` 与
+数据：主结果 `CDT-explicit-particles-line/outfile/B-transition/periodic_topology_{runs,summary}.tsv` 与
 `periodic_topology_p_res.tsv`；敏感性结果前缀为 `periodic_topology_p500k_*` 和
 `periodic_topology_p1m_*`；compaction 为 `compaction.tsv`。脚本现在把 `persist`、
 `burn_in`、`dense_threshold` 写进每张表，并支持 `--output-prefix`，避免敏感性扫描
@@ -851,7 +859,37 @@ explicit 线则保留 M20 的中间态并在 M20–30 给出可解析转变。�
 保留为机制/工程对照。
 
 同口径数据分别在
-`outfile/P1/periodic_topology_grid100k_{runs,summary,p_res}.tsv` 与
-`outfile/B-transition/periodic_topology_grid100k_{runs,summary,p_res}.tsv`。
+`CDT-implicit-spring-line/outfile/P1/periodic_topology_grid100k_{runs,summary,p_res}.tsv` 与
+`CDT-explicit-particles-line/outfile/B-transition/periodic_topology_grid100k_{runs,summary,p_res}.tsv`。
+
+---
+
+## 10. 两条模型线的目录隔离与路径验收（2026-08-17）
+
+步骤 04 已按模型拆为：
+
+- `CDT-implicit-spring-line/{infile,script,analysis,outfile}`（约 21 GB 结果）；
+- `CDT-explicit-particles-line/{infile,script,analysis,outfile}`（约 53 GB 结果）。
+
+数据采用移动而非复制。两条入口在 import `topolock.paths` 前设置各自的
+`TOPOLOCK_STAGE_OUT`；若用户设置 `TOPOLOCK_OUT`，则分别落到
+`$TOPOLOCK_OUT/04-exp2-ctd/<line>/<batch>`。纯调度函数已从两条入口抽到
+`lib/topolock/dispatch_utils.py`，显式线不再 import 隐式线的脚本。共享 compaction
+实现保留在步骤根，但每条线通过自己的 wrapper 设置输出根后再调用。
+
+路径验收：
+
+- 从 `/tmp` 启动两条派发器的默认 YAML dry-run 均成功，输出分别解析到各自 line；
+- 设置外部 `TOPOLOCK_OUT=/tmp/topolock-path-audit` 时，两线仍保持隔离；
+- 三个 explicit probe 与十四个 implicit probe 的项目根定位均改为迁移后的
+  `Path(__file__).resolve().parents[4]`，没有绝对项目路径；
+- P1 的 `ctd_knot_rate.py` / `first_passage.py` 和 B-transition 的
+  `periodic_topology.py` 已在新路径上实际重跑并写回各自目录；
+- Markdown 本地链接审计为 0 个缺失；`check_portability.sh` 通过；
+  `test_ctd.py` 30/30、`test_brackley.py` 46/46、`test_observables.py` 51/51。
+
+迁移前各 `manifest.json` 中仅用于展示的旧 `out_dir` 字符串也已更新；checkpoint 的
+restart 文件保存为 run 内相对 basename，本次移动不破坏 resume。派发器续跑时仍按当前
+目录重新构造 `data_file/setup_include/ff_include`，不会采用旧 `spec.json` 的 layout 字段。
 作图时两种模型不能共用横轴数值（`N_bridge` 不是 `N_prot`）；应做上下两个 panel，
 共享 y 轴与判据说明，而不是把 50 bridges 与 50 proteins 当作同一个剂量点。

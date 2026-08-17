@@ -104,8 +104,9 @@ condensin I 与 topoisomerase IIα 协同在 DNA 上形成抗蛋白酶的 "lump"
 └── 09-result/                 最终图表与报告
 ```
 
-**01–04 内部一律是同一套 `infile / script / outfile / analysis` 四件套**，
-换一个步骤不用重新认路。每个目录下都有自己的 `README.md`，讲这一步做什么、怎么跑、怎么算通过。
+**01–03 内部是同一套 `infile / script / outfile / analysis` 四件套**。04 同时保留
+implicit spring 与 explicit particles 两种 CTD 模型，因此在两个 `CDT-*-line/` 下各有
+一套四件套；两线共享底层库但输入、入口、分析和输出互不混用。
 
 **05 / 06 不是模拟步骤**（没有 LAMMPS 运行、没有副本、没有 `infile/`），
 所以**不进阶段表** —— 它们在 `paths.py` 里各有一个独立常量（`CROSS_ANALYSIS_DIR` / `RESULT_DIR`）。

@@ -91,7 +91,7 @@ P_remove = n_remove / (从有结态出发的穿越次数)
 ### 最近在做什么
 
 **另一个 Claude Code 会话（peer session）正在推进 04**，并且**此刻有约 20 个
-`topolock.knot_typing` 进程在跑 `04-exp2-ctd/outfile/P1/` 的判型**。
+`topolock.knot_typing` 进程在跑 `04-exp2-ctd/CDT-implicit-spring-line/outfile/P1/` 的判型**。
 `AGENTS.md`、`04-exp2-ctd/plan.md`、`04-exp2-ctd/outfile/report.md` 都是它今天改的。
 
 **本会话（写这份交接的这个）刚做完**的是项目级文档梳理：目录重编号、
@@ -364,8 +364,8 @@ bash tools/check_portability.sh   # 🔴 改完代码必跑
                      --type-timeout 300 --burn-in-scan 0 1000000 2000000 3000000
 
 # 步骤 04（⚠️ 归 peer session，动之前先协调）
-"${LAMMPS_PY}"   04-exp2-ctd/script/run_exp2_ctd.py --dry-run
-"${LAMMPS_PY}"   04-exp2-ctd/script/run_brackley.py --dry-run
+"${LAMMPS_PY}"   04-exp2-ctd/CDT-implicit-spring-line/script/run_exp2_ctd.py --dry-run
+"${LAMMPS_PY}"   04-exp2-ctd/CDT-explicit-particles-line/script/run_brackley.py --dry-run
 "${ANALYSIS_PY}" 04-exp2-ctd/analysis/{compaction,knot_rate,first_passage}.py --batch <批次>
 ```
 

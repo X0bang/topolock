@@ -31,13 +31,14 @@ S_syn = B_topo(φ, ε_CTD) − [ B_topo(φ, 0) + B_topo(0, ε_CTD) − B_topo(0,
 
 | | restraint 线 | **Brackley 线**（2026-08-15 新开） |
 |---|---|---|
-| 入口 | `script/run_exp2_ctd.py` + `infile/exp2_ctd.yaml` | `script/run_brackley.py` + `infile/brackley.yaml` |
+| 入口 | `CDT-implicit-spring-line/script/run_exp2_ctd.py` + `CDT-implicit-spring-line/infile/exp2_ctd.yaml` | `CDT-explicit-particles-line/script/run_brackley.py` + `CDT-explicit-particles-line/infile/brackley.yaml` |
 | 吸引从哪来 | driver 记账的 `fix restrain` 谐振子。**盒子里没有蛋白粒子** | 真的放 `prot_n` 个会扩散的蛋白珠，pair 势吸引 |
 | 力场 | `../forcefield/ff_nar2022.lam` | `../forcefield/ff_brackley2013.lam` |
 | 扫描轴 | `ctd.n_bridges` × `ctd.k_offs` | `prot.n_prots`（浓度轴），ε 固定 |
-| 状态 | P-pilot 跑通，生产批次待起 | 冒烟 13/13，压实扫描进行中 |
+| 状态 | P1 完成（7 cells × 16 replicas） | B-transition 主网格完成（32 replicas/cell） |
 
-**`analysis/` 下三个脚本两条线通用**（compaction / knot_rate / first_passage）——
+两条线各自有独立 `infile/script/analysis/outfile`。`compaction.py` 的底层实现仍共享，
+但必须从各线的 wrapper 进入，以保证 `paths.batch_dir()` 不会读到另一条线。
 主轨迹用 `group dna` 只写 DNA，格式逐字相同。这是刻意的，别破坏它。
 
 🔴 **两条线不能在同一个 run 里同时开**（`driver._validate` 会拦）。
@@ -213,7 +214,7 @@ source ../tools/common.sh                            # 设 PYTHONPATH，导出 L
 bash ../tools/check_portability.sh                   # 改完代码必跑
 ```
 
-写 `script/run_exp2_ctd.py` 时照 `../03-H1-density/script/run_h1_density.py` 的形状：
+写 `CDT-implicit-spring-line/script/run_exp2_ctd.py` 时照 `../03-H1-density/script/run_h1_density.py` 的形状：
 `--dry-run`（**默认先跑这个给用户看**）/ `--batch` / `--jobs` / `--replicas` /
 `--n-prod` / `--resume`，`subprocess` 派发不要用 `multiprocessing` 的 fork，
 输出根走 `paths.batch_dir("exp2_ctd", batch)`。阶段名是 **`exp2_ctd`**

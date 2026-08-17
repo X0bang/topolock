@@ -76,8 +76,9 @@ h2_rule        → 07-H2-rule
 `08-analysis/` 和 `09-result/` **不是模拟步骤**（没有副本、没有 `infile/`），不进阶段表，
 在 `paths.py` 里各有独立常量（`CROSS_ANALYSIS_DIR` / `RESULT_DIR`）。
 
-01–04 内部一律是 `infile / script / outfile / analysis` 四件套。输出根走
-`paths.outfile_dir(stage)`，认 `TOPOLOCK_OUT` 环境变量。
+01–03 内部是 `infile / script / outfile / analysis` 四件套。04 因同时保留两种 CTD
+模型，在 `CDT-implicit-spring-line/` 与 `CDT-explicit-particles-line/` 下各自再放一套
+四件套；入口设置 `TOPOLOCK_STAGE_OUT` 防止串线，同时仍认 `TOPOLOCK_OUT`。
 
 ### 分层：`paths.py` 是全项目唯一的路径定义处
 
@@ -129,7 +130,7 @@ style，而步骤 02 的 Brackley Model 1 扭转项**就是两个 dihedral harmo
 | `knots_pk.py` | 372 | ✅ | pythonknot 封装 = **第二个独立判型实现** + 合成结因式分解。故意不复用 `knots.py` |
 | `passage.py` | 548 | ✅ | 穿越事件几何检测（精确 CCD），64/64 自检。2026-08-12 加了包围球粗筛，mode="any" 4.14 → 1.00 ms |
 | `observables.py` | 462 | ✅ | 2026-08-12 落地：`p_knot` / `passage_statistics`（B_topo + bootstrap）/ `writhe`。`twist` / `linking_number` 仍是 02/04 的事，明确抛异常 |
-| `ctd.py` | 267 | ✅ | CTD 显式动态桥联（模型 B）。`test_ctd.py` 30/30。⚠️ 桥的驻留时间是 `ctd_k_off`，**不是** `topo_rate` |
+| `ctd.py` | 267 | ✅ | driver-managed implicit spring 桥联。`test_ctd.py` 30/30。⚠️ 桥的驻留时间是 `ctd_k_off`，**不是** `topo_rate` |
 | `kmt.py` | 114 | ✅ | KMT 拓扑保持化简。φ≥0.05 判型跑得动的前提 |
 | `build_ring.py` | 228 | ✅ | 2026-08-12 落地 `build_plain_ring`（环面盘绕曲线，构造上保证 unknot）。`build_twistable_ring` 属于暂缓的 02 |
 
@@ -138,7 +139,11 @@ style，而步骤 02 的 Brackley Model 1 扭转项**就是两个 dihedral harmo
 
 步骤 03 的四个脚本已写完并经 subagent 审查：`infile/h1_density.yaml`、
 `script/run_h1_density.py`、`analysis/check_artifacts.py`、`analysis/btopo_vs_density.py`。
-**02 / 04 / 05 / 06 的 `script/` 仍空**（02、04 暂缓）。
+步骤 04 已分为 `CDT-implicit-spring-line/` 与 `CDT-explicit-particles-line/`，两线均已
+跑通 pilot 和分析；入口分别是
+`04-exp2-ctd/CDT-implicit-spring-line/script/run_exp2_ctd.py` 与
+`04-exp2-ctd/CDT-explicit-particles-line/script/run_brackley.py`。
+**02 / 05 / 06 的 `script/` 仍空**（02 暂缓）。
 
 `driver.py` 为 03 新增的三个能力（01 取默认值时行为**逐字不变**）：
 `passage_every`（进程内穿越检测，只写事件不写轨迹）、`topo_enabled`（无 topo 段对照跑）、
