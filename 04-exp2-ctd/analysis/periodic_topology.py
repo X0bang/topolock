@@ -100,7 +100,18 @@ def main() -> int:
     ap.add_argument("--persist", type=int, default=100_000)
     ap.add_argument("--burn-in", type=int, default=2_000_000)
     ap.add_argument("--dense-threshold", type=float, default=0.005)
+    ap.add_argument("--sample-every", type=int, default=0,
+                    help="只保留该步长网格；0=使用原生 dump_every")
+    ap.add_argument("--output-prefix", default="periodic_topology",
+                    help="输出文件名前缀；用于并存不同 persist 的敏感性结果")
     args = ap.parse_args()
+
+    if args.persist <= 0 or args.burn_in < 0 or args.sample_every < 0:
+        raise SystemExit(
+            "persist must be positive; burn_in and sample_every must be non-negative"
+        )
+    if not args.output_prefix or Path(args.output_prefix).name != args.output_prefix:
+        raise SystemExit("output-prefix must be a plain filename stem")
 
     bdir = paths.batch_dir(STAGE, args.batch)
     manifest = json.loads((bdir / "manifest.json").read_text(encoding="utf-8"))
@@ -110,32 +121,48 @@ def main() -> int:
     refused = []
 
     for run in sorted(p for p in bdir.iterdir() if (p / "spec.json").exists()):
+        spec = json.loads((run / "spec.json").read_text(encoding="utf-8"))
+        if not bool(spec.get("topo_enabled", True)):
+            continue
         cache = run / "traj_labels.tsv"
         if not cache.exists():
             refused.append(f"{run.name}: missing traj_labels.tsv")
             continue
-        spec = json.loads((run / "spec.json").read_text(encoding="utf-8"))
         labels = read_labels(cache)
         horizon = int(spec["n_prod"])
-        expected = horizon // int(spec["dump_every"]) + 1
+        native_every = int(spec["dump_every"])
+        sample_every = args.sample_every or native_every
+        if sample_every % native_every:
+            refused.append(
+                f"{run.name}: sample_every={sample_every} is not a multiple of "
+                f"native dump_every={native_every}"
+            )
+            continue
+        labels = {s: label for s, label in labels.items() if s % sample_every == 0}
+        expected = horizon // sample_every + 1
         if len(labels) < 0.95 * expected or 0 not in labels or horizon not in labels:
             refused.append(f"{run.name}: incomplete periodic labels ({len(labels)}/{expected})")
             continue
         ax = driver.run_axes(spec, line)
         steps = np.array(sorted(labels), dtype=int)
         late = steps >= args.burn_in
+        if not np.any(late):
+            refused.append(f"{run.name}: no labels at/after burn_in={args.burn_in}")
+            continue
         occupancy = float(np.mean([
             not ob.is_unknotted(labels[int(s)]) for s in steps[late]
         ]))
         first = first_durable(labels, args.persist)
         row = {
-            "tag": run.name, "a1": int(ax["a1"]), "a2": float(ax["a2"]),
+            "tag": run.name, "line": ax["line"],
+            "a1": int(ax["a1"]), "a2": float(ax["a2"]),
             "n_labels": len(labels), "first_durable": first,
             "ever_durable": bool(np.isfinite(first)),
             "endpoint_resistant": endpoint_resistant(labels, args.persist, horizon),
             "late_occupancy": occupancy, "phi_eff": phi.get(run.name, math.nan),
             "dense": bool(phi.get(run.name, -math.inf) >= args.dense_threshold),
-            "horizon": horizon,
+            "horizon": horizon, "persist": args.persist, "burn_in": args.burn_in,
+            "dense_threshold": args.dense_threshold, "sample_every": sample_every,
         }
         row["labels"] = labels
         by_cell[(row["a1"], row["a2"])].append(row)
@@ -144,6 +171,11 @@ def main() -> int:
         raise SystemExit("refused runs:\n" + "\n".join(refused))
     if not by_cell:
         raise SystemExit("no usable periodic labels")
+
+    observed_lines = {r["line"] for rows in by_cell.values() for r in rows}
+    if len(observed_lines) != 1:
+        raise SystemExit(f"mixed model lines in one batch: {sorted(observed_lines)}")
+    line = observed_lines.pop()
 
     a1n = "N_bridge" if line == "restraint" else "N_prot"
     a2n = "k_off" if line == "restraint" else "eps_P"
@@ -167,6 +199,9 @@ def main() -> int:
             "late_occupancy_mean": float(np.mean([r["late_occupancy"] for r in rows])),
             "dense_fraction": float(np.mean([r["dense"] for r in rows])),
             "median_first_observed": float(np.median(first)) if first else math.nan,
+            "persist": args.persist, "burn_in": args.burn_in,
+            "dense_threshold": args.dense_threshold,
+            "sample_every": rows[0]["sample_every"],
         }
         summaries.append(summary)
         print(f"{key[0]:9d}{key[1]:8.3g}{n:4d}{ever:4d}/{n:<2d}{endpoint:6d}/{n:<3d}"
@@ -179,7 +214,9 @@ def main() -> int:
             positive = sum(endpoint_resistant(r["labels"], args.persist, step) for r in rows)
             curve_rows.append({"a1": key[0], "a2": key[1], "step": step,
                                "n": n, "n_resistant": positive,
-                               "p_resistant": positive / n})
+                               "p_resistant": positive / n,
+                               "persist": args.persist,
+                               "sample_every": rows[0]["sample_every"]})
 
     def write_tsv(path: Path, rows: list[dict]) -> None:
         cols = list(rows[0])
@@ -187,10 +224,12 @@ def main() -> int:
             wr = csv.DictWriter(fh, fieldnames=cols, delimiter="\t", lineterminator="\n")
             wr.writeheader(); wr.writerows(rows)
 
-    write_tsv(bdir / "periodic_topology_runs.tsv", run_rows)
-    write_tsv(bdir / "periodic_topology_summary.tsv", summaries)
-    write_tsv(bdir / "periodic_p_res.tsv", curve_rows)
-    print(f"wrote {paths.rel(bdir / 'periodic_topology_summary.tsv')} and run/curve tables")
+    prefix = args.output_prefix
+    summary_path = bdir / f"{prefix}_summary.tsv"
+    write_tsv(bdir / f"{prefix}_runs.tsv", run_rows)
+    write_tsv(summary_path, summaries)
+    write_tsv(bdir / f"{prefix}_p_res.tsv", curve_rows)
+    print(f"wrote {paths.rel(summary_path)} and run/curve tables")
     return 0
 
 

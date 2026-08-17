@@ -764,3 +764,94 @@ snapshot 就提前记阳性。4 个合成边界测试全部通过。
 109 个全批次目录到达终点，16 个运行中 checkpoint 均有效（0.23e6–3.83e6）；
 续跑未改 seed、力场、制备或生产协议。派发日志：
 `outfile/probes/B-transition_expand.log` 与 `B-transition_expand12.log`。
+
+#### 32 副本正式结果（2026-08-17）
+
+扩充批次 160/160（M=0/10/20/30/40 各 32）完成，0 hard error；M50 保留 pilot
+的 8 个副本。12 并发续跑段实际墙钟 55.8 min，后半程新启动的 M30/M40 完整 run
+约 12–14 min/条，证实 12 并发的总吞吐远优于 24 并发。新增 120 条 periodic
+trajectory 全部完成 pythonknot+KMT 判型，0 timeout，每条 401 个 snapshot。
+
+以主判据 `persist=1e5`（终点前连续 10 个 10k 间隔都为 knotted）汇总：
+
+| M | n | `ever_durable` | `endpoint_resistant` | Wilson 95% CI | late occupancy | `phi_eff(mean R_g)` |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 32 | 6/32 | 2/32 = 0.0625 | [0.02, 0.20] | 0.012 | 0.00194 |
+| 10 | 32 | 24/32 | 2/32 = 0.0625 | [0.02, 0.20] | 0.132 | 0.00237 |
+| 20 | 32 | 32/32 | 15/32 = 0.4688 | [0.31, 0.64] | 0.667 | 0.00291 |
+| 30 | 32 | 32/32 | 27/32 = 0.8438 | [0.68, 0.93] | 0.887 | 0.00332 |
+| 40 | 32 | 32/32 | 30/32 = 0.9375 | [0.80, 0.98] | 0.975 | 0.00413 |
+| 50 | 8 | 8/8 | 8/8 = 1.000 | [0.68, 1.00] | 0.997 | 0.00491 |
+
+正式副本消除了 pilot 中 M0=1/8、M10=0/8 看似非单调的抽样噪声。转变中心仍在
+M=20–30，且 M10 出现了一个有机制含义的分离：24/32 曾形成持续至少 1e5 步的结，
+但只有 2/32 在终点仍保持；低浓度主要产生**短命拓扑锁**。M30/40 则把“形成过”
+转成了高概率的“终点仍在”。
+
+主判据下 M10=6.25% 与实验 EQ≈10.1%、M30=84.4% 与 WT≈81.7% 落在同一概率范围。
+这是积极的**范围覆盖**，但不是浓度标定或无参数拟合：M 是盒内 generic binder 数，
+没有 pM 映射；`persist=1e5` 也没有实验秒数映射；当前 binder 仍未与 catalytic core
+tether 成完整 topo IIα。尤其不能把 M10/M30 直接重命名为 EQ/WT。
+
+持久性敏感性扫描进一步划清了这条边界：
+
+| M | endpoint, `persist=1e5` | `persist=5e5` | `persist=1e6` |
+|---:|---:|---:|---:|
+| 0 | 2/32 | 0/32 | 0/32 |
+| 10 | 2/32 | 0/32 | 0/32 |
+| 20 | 15/32 | 7/32 | 2/32 |
+| 30 | 27/32 | 13/32 | 9/32 |
+| 40 | 30/32 | 27/32 | 19/32 |
+| 50 | 8/8 | 8/8 | 8/8 |
+
+无论阈值如何，响应都随 M 单调上升，故“显式 binder 产生浓度依赖的拓扑锁定”是
+稳健结论；阈值越严，转变向更高 M 平移，故“哪两个 M 恰好等于实验 10%/82%”不是
+稳健结论。未来若要做定量实验映射，必须先标定 MD time 和 protease-readout 对应的
+persistence window，而不是在三张表里挑最像实验的一列。
+
+扩充后的全局 compaction 也保持平滑：M=0/10/20/30/40 的 `phi_eff(mean R_g)` 为
+0.00194/0.00237/0.00291/0.00332/0.00413。不过逐 run `|R_g drift|≤5%` 只有
+13/32、12/32、16/32、9/32、12/32，说明 4e6 窗口仍含慢构象涨落。因此这里报告的是
+严格相同 protocol 下的 fixed-time endpoint，而不是宣称每个副本已达到热力学平衡。
+
+数据：主结果 `outfile/B-transition/periodic_topology_{runs,summary}.tsv` 与
+`periodic_topology_p_res.tsv`；敏感性结果前缀为 `periodic_topology_p500k_*` 和
+`periodic_topology_p1m_*`；compaction 为 `compaction.tsv`。脚本现在把 `persist`、
+`burn_in`、`dense_threshold` 写进每张表，并支持 `--output-prefix`，避免敏感性扫描
+静默覆盖主结果。
+
+建议作图分三 panel：A，M–`endpoint_resistant` 点图，画 Wilson CI，不连成已证实的
+Hill law；B，三种 persist 用位置错开的点/线显示转变平移；C，M–late occupancy，叠加
+每副本散点。可另以 `periodic_topology_p_res.tsv` 画时间×M heatmap。所有图必须在图注
+注明 snapshot 间隔 1e4、生产窗 4e6，以及“snapshot 间的短转变不可见”。
+
+### 9.8 两条线的同口径比较：explicit 线保留了可解析的浓度转变
+
+restraint `P1` 的原生 periodic 间隔是 1e5，Brackley 是 1e4。直接比较同名的
+`persist=1e5` 会让前者只检查 2 个 snapshot、后者检查 11 个，严苛度并不相同。
+因此 `periodic_topology.py` 新增 `--sample-every`，将 Brackley 下采样至 1e5；两边
+统一用 `n_prod=4e6`、burn-in=2e6、snapshot=1e5、persist=1e5。脚本也改为先从
+每条 run 的 `run_axes()` 判定模型线，兼容旧 P1 manifest 没有 `line` 字段，并自动
+排除没有科学统计意义的 topo-off run。
+
+| 模型 | 控制量 | endpoint resistant（同一 1e5 网格） |
+|---|---|---|
+| restraint | 0 bridges | 1/16 = 0.063 |
+| restraint | 50, k_off=0.02 / 0.2 | 16/16 / 15/16 |
+| restraint | 75, k_off=0.02 / 0.2 | 15/16 / 16/16 |
+| restraint | 100, k_off=0.02 / 0.2 | 16/16 / 16/16 |
+| Brackley explicit | M=0/10/20/30/40 | 2/32, 2/32, 17/32, 29/32, 32/32 |
+
+两条线的无桥背景一致（约 6%），说明相同 DNA/topo 骨架没有发生不可控漂移。差别是
+restraint 的第一档 50 条强制桥就把终点推到 94–100%，后续桥数和 `k_off` 全在饱和区；
+explicit 线则保留 M20 的中间态并在 M20–30 给出可解析转变。这不证明 restraint
+在数学上“错”，而是证明当前 P1 参数化无法解析 dose response：它同时强制桥数、
+硬价数与外部拆建时钟，且其 `phi_eff=0.011–0.040` 远高于 explicit 转变区约
+0.002–0.004。显式粒子的 concentration axis 因而更适合作为后续主解释线；restraint
+保留为机制/工程对照。
+
+同口径数据分别在
+`outfile/P1/periodic_topology_grid100k_{runs,summary,p_res}.tsv` 与
+`outfile/B-transition/periodic_topology_grid100k_{runs,summary,p_res}.tsv`。
+作图时两种模型不能共用横轴数值（`N_bridge` 不是 `N_prot`）；应做上下两个 panel，
+共享 y 轴与判据说明，而不是把 50 bridges 与 50 proteins 当作同一个剂量点。
