@@ -912,10 +912,12 @@ restart 文件保存为 run 内相对 basename，本次移动不破坏 resume。
 图 1 在共同 `n_prod=4e6`、burn-in=2e6、sample/persist=1e5 口径下对照两条线：explicit
 在 `N_prot=20–30` 出现可解析的 cooperative crossover；implicit 的 50–100 bridges
 已落在 94–100% 饱和区。图 2 显示两条线都在**无外加 confinement**下自行压实 DNA，
-同时把全部 replica 原始点、median/IQR 和 5–95 percentile 展开，避免均值柱掩盖分布。
+同时把全部 replica 原始点与 median/IQR 展开，避免均值柱掩盖分布。
 
-`make_figures.py` 从自身位置解析两条线，不含项目绝对路径；SciPilot layout QA 未发现缺字、
-裁切或刻度重叠，PDF 字体均嵌入。XeLaTeX 最终编译为 3 页，0 overfull/underfull，
+`make_figures.py` 从自身位置解析两条线，不含项目绝对路径；两幅图现已完全复用步骤 03 的
+`setup_style(journal="general", lang="en")`、7.0×2.9 inch 画布、默认色序、panel label 与
+PDF/SVG/PNG 导出流程，图内文字全部为英文。最终导出的 PDF 已人工复核无缺字、裁切或刻度重叠，
+字体均嵌入。XeLaTeX 最终编译为 3 页，0 overfull/underfull，
 `main.pdf` 与上级 `report.pdf` 逐字相同。
 
 ### 11.2 一颗显式 binder 同时吸引多个 DNA 片段的动画

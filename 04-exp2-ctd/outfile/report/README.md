@@ -1,6 +1,7 @@
 # 步骤 04 中文科研简报
 
-本目录沿用 `03-H1-density/outfile/report/` 的 LaTeX 版式，但正文、图和数据表全部来自
+本目录沿用 `03-H1-density/outfile/report/` 的 LaTeX 版式，图形脚本复用 03 的同一
+`setup_style(journal="general", lang="en")`、画布尺寸和导出流程；正文、图和数据表全部来自
 步骤 04 的两条生产线：
 
 - `CDT-explicit-particles-line/`：显式扩散 protein beads；
@@ -45,7 +46,7 @@ Live 自带的 `fontset=fandol`。图为矢量 PDF，字体以 TrueType 嵌入�
 - Figure 1 读取两条线的 `periodic_topology_grid100k_summary.tsv`。终点定义为最后
   `persist=100000` 步在共同 `sample_every=100000` 网格上保持有结；误差棒为 Wilson 95% CI。
 - Figure 2 读取两条线的 `compaction.tsv`，只保留 `topo_enabled=True` 的生产轨迹。每点是一条
-  replica，箱体显示 median/IQR，须显示 5--95 percentile。
+  replica；折线连接 median，误差棒显示 IQR。图内的标题、坐标、图例和标注全部使用英文。
 - 显式线 `N_prot=50` 只有 8 条探索副本；其余显式点 32 条。隐式线每格 16 条。图与正文均
   明示该样本量差异。
 
