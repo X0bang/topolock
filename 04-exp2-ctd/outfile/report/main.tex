@@ -103,9 +103,10 @@ $\rightarrow$ 周期判型 $\rightarrow$ 固定终点概率”的全链路。显
 \caption{\textbf{两种 CTD 表示的固定终点拓扑响应。}
 \textbf{(a)} 显式粒子线。$N_{prot}=0$ 与 10 均为 2/32；20、30、40 依次为
 17/32、29/32、32/32，显示 20--30 之间的 cooperative crossover；50 为 8/8 的探索扩展，
-不与 32 副本主网格等权解释。
+以空心点单独显示且不与主网格相连，不与 32 副本主网格等权解释。
 \textbf{(b)} 隐式 spring 线。无桥对照为 1/16；六个有桥条件为 15/16 或 16/16，
-两个 $k_{off}$ 在此网格上无法拉开。误差棒为 Wilson 95\% CI，标注为阳性数/总数。
+两个 $k_{off}$ 在此网格上无法拉开。为避免无桥对照与 50 bridges 之间形成无信息空洞，
+四个已采样 $N_{bridge}$ 水平在图上等距排列，刻度数字仍为真实桥数。误差棒为 Wilson 95\% CI。
 原始数字见 \texttt{tables/topology\_endpoint.tsv}。}
 \end{figure}
 
@@ -117,7 +118,9 @@ $\rightarrow$ 周期判型 $\rightarrow$ 固定终点概率”的全链路。显
 $N_{prot}=40$ 的 0.0045 与 50 的 0.0052。
 \textbf{(b)} 隐式 spring 线从无桥的 0.0020 升至 $N_{bridge}=100$ 时的
 0.029（$k_{off}=0.02$）或 0.041（$k_{off}=0.2$）。每个空心点是一条 replica；
-实线或虚线连接各条件的中位数，误差棒为四分位距（IQR）。水平虚线标出步骤 03 中
+实心 marker 为中位数，误差棒为四分位距（IQR），连线仅用于引导视线。纵轴使用共享的
+log scale，以同时显示两条线相差一个数量级的压实度；隐式线的四个已采样桥数等距排列。
+水平虚线标出步骤 03 中
 $B_{topo}$ 由负转正附近的 $\phi\approx0.007$，只作密度语境参照，不是 04 的拟合阈值。
 汇总见 \texttt{tables/compaction\_summary.tsv}。}
 \end{figure}

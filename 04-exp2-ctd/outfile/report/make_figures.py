@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the two step-04 report figures in the exact step-03 visual style.
+"""Rebuild the two step-04 report figures in the step-03 house style.
 
 Style contract copied from ``03-H1-density/outfile/scripts/make_figures.py``:
 
@@ -9,6 +9,11 @@ Style contract copied from ``03-H1-density/outfile/scripts/make_figures.py``:
 * ``add_panel_labels`` for lowercase bold panel labels;
 * English text inside every figure;
 * vector PDF with embedded fonts.
+
+The plot grammar remains specific to step 04: endpoint probabilities use
+Wilson intervals, compaction uses replica points plus median/IQR, and the
+shared compaction axis is logarithmic because the two model lines span more
+than one order of magnitude.
 
 The script reads completed TSV outputs only; it never launches MD or typing.
 All project paths are derived from this file's location.
@@ -175,7 +180,10 @@ def _wilson_error(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarr
 
 def make_topology_figure(explicit: pd.DataFrame, implicit: pd.DataFrame) -> plt.Figure:
     colours = plt.rcParams["axes.prop_cycle"].by_key()["color"]
-    fig, (ax_explicit, ax_implicit) = plt.subplots(1, 2, figsize=(7.0, 2.9), sharey=True)
+    fig, (ax_explicit, ax_implicit) = plt.subplots(
+        1, 2, figsize=(7.0, 2.9), sharey=True,
+        gridspec_kw={"width_ratios": [1.08, 0.92]},
+    )
 
     # Main explicit grid has n=32.  The n=8 M=50 extension is deliberately
     # outlined and disconnected, matching step 03's treatment of small samples.
@@ -188,39 +196,49 @@ def make_topology_figure(explicit: pd.DataFrame, implicit: pd.DataFrame) -> plt.
     ax_explicit.errorbar(exploratory["a1"], yx, yerr=[lox, hix], marker="o",
                          mfc="none", mec=colours[0], ls="none", color=colours[0],
                          capsize=2)
-    ax_explicit.annotate("crossover", xy=(25, 0.72), xytext=(11, 0.83),
-                         arrowprops={"arrowstyle": "->", "lw": 0.7, "color": "0.35"},
-                         fontsize=7, color="0.25")
-    ax_explicit.annotate("exploratory\n$n=8$", xy=(50, 1.0), xytext=(43, 0.72),
-                         arrowprops={"arrowstyle": "->", "lw": 0.7, "color": "0.35"},
-                         fontsize=7, color="0.25", ha="center")
-    ax_explicit.set_xlabel(r"Number of explicit binders $N_{\rm prot}$")
-    ax_explicit.set_ylabel("Endpoint durable-knot probability")
-    ax_explicit.set_title("Explicit particles")
+    ax_explicit.axhline(0.5, color="0.65", lw=0.8, ls=":", zorder=0)
+    ax_explicit.text(2, 0.525, "50% crossover", fontsize=6.5, color="0.35",
+                     va="bottom")
+    ax_explicit.text(47.5, 0.72, r"$n=8$", fontsize=6.5, color="0.35",
+                     ha="center")
+    ax_explicit.set_xlabel(r"Explicit binders, $N_{\rm prot}$")
+    ax_explicit.set_ylabel("Durable-knot probability")
+    ax_explicit.set_title("Explicit particles", fontsize=10)
     ax_explicit.set_xlim(-3, 54)
     ax_explicit.set_xticks([0, 10, 20, 30, 40, 50])
 
+    # The implicit scan contains four deliberately sampled bridge counts.  Plot
+    # them at equal categorical spacing so the zero-bridge control does not
+    # create an empty half-panel; the tick labels retain the actual counts.
+    sampled_counts = np.array([0, 50, 75, 100], dtype=int)
+    sampled_positions = {count: pos for pos, count in enumerate(sampled_counts)}
     control = implicit[implicit["a1"] == 0]
     yc, loc, hic = _wilson_error(control)
-    ax_implicit.errorbar(control["a1"], yc, yerr=[loc, hic], marker="D", ls="none",
-                         color="0.50", capsize=2, label="no bridges")
-    for koff, marker, linestyle, colour, label in (
-        (0.02, "o", "-", colours[1], r"$k_{\rm off}=0.02$"),
-        (0.2, "s", "--", colours[2], r"$k_{\rm off}=0.2$"),
+    ax_implicit.errorbar([sampled_positions[0]], yc, yerr=[loc, hic], marker="D",
+                         ls="none", color="0.50", capsize=2)
+    ax_implicit.text(0.14, 0.11, "no bridges", fontsize=6.5, color="0.35",
+                     ha="left", va="center")
+    for koff, shift, marker, linestyle, colour in (
+        (0.02, -0.045, "o", "-", colours[1]),
+        (0.2, 0.045, "s", "--", colours[2]),
     ):
         frame = implicit[(implicit["a1"] > 0) & np.isclose(implicit["a2"], koff)]
         frame = frame.sort_values("a1")
+        xpos = np.array([sampled_positions[int(count)] for count in frame["a1"]]) + shift
         y, lo, hi = _wilson_error(frame)
-        ax_implicit.errorbar(frame["a1"], y, yerr=[lo, hi], marker=marker,
-                             ls=linestyle, color=colour, capsize=2, label=label)
-    ax_implicit.set_xlabel(r"Number of dynamic bridges $N_{\rm bridge}$")
-    ax_implicit.set_title("Implicit springs")
-    ax_implicit.set_xlim(-6, 106)
-    ax_implicit.set_xticks([0, 25, 50, 75, 100])
-    ax_implicit.legend(frameon=False, loc="lower right")
+        ax_implicit.errorbar(xpos, y, yerr=[lo, hi], marker=marker,
+                             ls=linestyle, color=colour, capsize=2)
+    ax_implicit.text(1.11, 1.025, r"$k_{\rm off}=0.02$", fontsize=6.5,
+                     color=colours[1], va="center")
+    ax_implicit.text(1.11, 0.89, r"$k_{\rm off}=0.2$", fontsize=6.5,
+                     color=colours[2], va="center")
+    ax_implicit.set_xlabel(r"Sampled bridge count, $N_{\rm bridge}$")
+    ax_implicit.set_title("Implicit springs", fontsize=10)
+    ax_implicit.set_xlim(-0.22, 3.42)
+    ax_implicit.set_xticks(np.arange(4), sampled_counts)
 
     for ax in (ax_explicit, ax_implicit):
-        ax.set_ylim(0, 1.08)
+        ax.set_ylim(0, 1.07)
     add_panel_labels(fig, [ax_explicit, ax_implicit])
     return fig
 
@@ -236,57 +254,75 @@ def _median_iqr(frame: pd.DataFrame, axis1: int, axis2: float | None = None
 
 def make_compaction_figure(explicit: pd.DataFrame, implicit: pd.DataFrame) -> plt.Figure:
     colours = plt.rcParams["axes.prop_cycle"].by_key()["color"]
-    fig, (ax_explicit, ax_implicit) = plt.subplots(1, 2, figsize=(7.0, 2.9), sharey=True)
+    fig, (ax_explicit, ax_implicit) = plt.subplots(
+        1, 2, figsize=(7.0, 2.9), sharey=True,
+        gridspec_kw={"width_ratios": [1.08, 0.92]},
+    )
 
     explicit_x = np.array([0, 10, 20, 30, 40, 50], dtype=float)
     med, low, high = zip(*[_median_iqr(explicit, int(x)) for x in explicit_x])
-    ax_explicit.errorbar(explicit_x, med, yerr=[low, high], marker="o", ls="-",
-                         color=colours[0], capsize=2, zorder=3)
+    ax_explicit.errorbar(explicit_x, med, yerr=[low, high], marker="o", ms=5.5,
+                         ls="-", lw=1.4, elinewidth=0.9, color=colours[0],
+                         capsize=2, zorder=3)
     for x in explicit_x:
         values = explicit[explicit["n_bridge"] == x]["phi_eff"].to_numpy(float)
-        jitter = RNG.uniform(-0.7, 0.7, len(values))
+        jitter = RNG.uniform(-0.55, 0.55, len(values))
         ax_explicit.plot(x + jitter, values, "o", ms=3, mfc="none", mec=colours[0],
-                         alpha=0.55, lw=0.6, ls="none", zorder=1)
-    ax_explicit.set_xlabel(r"Number of explicit binders $N_{\rm prot}$")
-    ax_explicit.set_ylabel(r"Effective filling fraction $\phi_{\rm eff}$")
-    ax_explicit.set_title("Explicit particles")
+                         mew=0.65, alpha=0.30, ls="none", zorder=1)
+    ax_explicit.set_xlabel(r"Explicit binders, $N_{\rm prot}$")
+    ax_explicit.set_ylabel(r"$\phi_{\rm eff}$")
+    ax_explicit.set_title("Explicit particles", fontsize=10)
     ax_explicit.set_xlim(-3, 53)
     ax_explicit.set_xticks([0, 10, 20, 30, 40, 50])
 
+    sampled_counts = np.array([0, 50, 75, 100], dtype=int)
+    sampled_positions = {count: pos for pos, count in enumerate(sampled_counts)}
     control_values = implicit[implicit["n_bridge"] == 0]["phi_eff"].to_numpy(float)
     control_med, control_low, control_high = _median_iqr(implicit, 0)
-    ax_implicit.errorbar([0], [control_med], yerr=[[control_low], [control_high]],
-                         marker="D", ls="none", color="0.50", capsize=2,
-                         label="no bridges", zorder=3)
-    ax_implicit.plot(RNG.uniform(-1.2, 1.2, len(control_values)), control_values,
-                     "D", ms=3, mfc="none", mec="0.50", alpha=0.55, ls="none")
-    for koff, shift, marker, linestyle, colour, label in (
-        (0.02, -2.0, "o", "-", colours[1], r"$k_{\rm off}=0.02$"),
-        (0.2, 2.0, "s", "--", colours[2], r"$k_{\rm off}=0.2$"),
+    ax_implicit.errorbar([sampled_positions[0]], [control_med],
+                         yerr=[[control_low], [control_high]], marker="D", ms=5.5,
+                         ls="none", elinewidth=0.9, color="0.50", capsize=2, zorder=3)
+    ax_implicit.plot(RNG.uniform(-0.045, 0.045, len(control_values)), control_values,
+                     "D", ms=3, mfc="none", mec="0.50", mew=0.65,
+                     alpha=0.30, ls="none")
+    ax_implicit.text(0.13, 0.00155, "no bridges", fontsize=6.5, color="0.35",
+                     ha="left", va="center")
+    for koff, shift, marker, linestyle, colour in (
+        (0.02, -0.055, "o", "-", colours[1]),
+        (0.2, 0.055, "s", "--", colours[2]),
     ):
-        xs = np.array([50, 75, 100], dtype=float)
-        stats = [_median_iqr(implicit, int(x), koff) for x in xs]
+        counts = np.array([50, 75, 100], dtype=int)
+        xs = np.array([sampled_positions[int(count)] for count in counts], dtype=float) + shift
+        stats = [_median_iqr(implicit, int(count), koff) for count in counts]
         med, low, high = zip(*stats)
-        ax_implicit.errorbar(xs + shift, med, yerr=[low, high], marker=marker,
-                             ls=linestyle, color=colour, capsize=2, label=label, zorder=3)
-        for x in xs:
-            values = implicit[(implicit["n_bridge"] == x)
+        ax_implicit.errorbar(xs, med, yerr=[low, high], marker=marker, ms=5.5,
+                             ls=linestyle, lw=1.4, elinewidth=0.9, color=colour,
+                             capsize=2, zorder=3)
+        for count, xpos in zip(counts, xs):
+            values = implicit[(implicit["n_bridge"] == count)
                               & np.isclose(implicit["k_off"], koff)]["phi_eff"].to_numpy(float)
-            jitter = RNG.uniform(-1.2, 1.2, len(values))
-            ax_implicit.plot(x + shift + jitter, values, marker, ms=3, mfc="none",
-                             mec=colour, alpha=0.55, lw=0.6, ls="none", zorder=1)
-    ax_implicit.set_xlabel(r"Number of dynamic bridges $N_{\rm bridge}$")
-    ax_implicit.set_title("Implicit springs")
-    ax_implicit.set_xlim(-6, 106)
-    ax_implicit.set_xticks([0, 25, 50, 75, 100])
-    ax_implicit.legend(frameon=False, loc="upper left")
+            jitter = RNG.uniform(-0.035, 0.035, len(values))
+            ax_implicit.plot(xpos + jitter, values, marker, ms=3, mfc="none",
+                             mec=colour, mew=0.65, alpha=0.30, ls="none", zorder=1)
+    ax_implicit.text(3.12, 0.041, r"$k_{\rm off}=0.2$", fontsize=6.5,
+                     color=colours[2], va="center")
+    ax_implicit.text(3.12, 0.029, r"$k_{\rm off}=0.02$", fontsize=6.5,
+                     color=colours[1], va="center")
+    ax_implicit.set_xlabel(r"Sampled bridge count, $N_{\rm bridge}$")
+    ax_implicit.set_title("Implicit springs", fontsize=10)
+    ax_implicit.set_xlim(-0.22, 3.68)
+    ax_implicit.set_xticks(np.arange(4), sampled_counts)
 
     for ax in (ax_explicit, ax_implicit):
+        ax.set_yscale("log")
         ax.axhline(0.007, color="0.55", lw=0.8, ls=":", zorder=0)
-        ax.set_ylim(0, 0.05)
-    ax_explicit.annotate("Step 03 sign-change range", xy=(13, 0.007), xytext=(14, 0.014),
-                         arrowprops={"arrowstyle": "->", "lw": 0.7, "color": "0.35"},
-                         fontsize=7, color="0.25")
+        ax.set_ylim(0.0012, 0.055)
+        ax.minorticks_off()
+    ticks = [0.002, 0.005, 0.01, 0.02, 0.05]
+    ax_explicit.set_yticks(ticks)
+    ax_explicit.set_yticklabels(["0.002", "0.005", "0.01", "0.02", "0.05"])
+    ax_implicit.text(0.13, 0.00735, "Step 03 sign change", fontsize=6.5,
+                     color="0.35", ha="left", va="bottom")
     add_panel_labels(fig, [ax_explicit, ax_implicit])
     return fig
 

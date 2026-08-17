@@ -46,7 +46,9 @@ Live 自带的 `fontset=fandol`。图为矢量 PDF，字体以 TrueType 嵌入�
 - Figure 1 读取两条线的 `periodic_topology_grid100k_summary.tsv`。终点定义为最后
   `persist=100000` 步在共同 `sample_every=100000` 网格上保持有结；误差棒为 Wilson 95% CI。
 - Figure 2 读取两条线的 `compaction.tsv`，只保留 `topo_enabled=True` 的生产轨迹。每点是一条
-  replica；折线连接 median，误差棒显示 IQR。图内的标题、坐标、图例和标注全部使用英文。
+  replica；实心 marker 为 median，误差棒显示 IQR，折线仅引导视线；共享 log y 轴保留两条线
+  的数量级差异。隐式线的四个已采样 `N_bridge` 水平等距排列，刻度仍显示真实桥数。图内的
+  标题、坐标、direct labels 和标注全部使用英文。
 - 显式线 `N_prot=50` 只有 8 条探索副本；其余显式点 32 条。隐式线每格 16 条。图与正文均
   明示该样本量差异。
 
