@@ -1,8 +1,11 @@
 # 显式 CTD matched-release 完整方案
 
-> 版本：v1.0，2026-08-18  
-> 状态：方案冻结，待实现与 pilot 运行  
-> 主参数：`N_prot=30, eps_P=3.5 k_BT, r_c=1.8σ`  
+> 版本：v1.1，2026-08-18
+>
+> 状态：实现、smoke test 与单起点 pilot 已完成；待扩展 4--8 个独立 starts
+>
+> 主参数：`N_prot=30, eps_P=3.5 k_BT, r_c=1.8σ`
+>
 > 主起点：`B-transition/M30_eps3.5_rep04/restart.4000000.lmp`
 
 ## 0. 一句话目的
@@ -143,8 +146,8 @@ matched-release/outfile/MR30-rep04/
   remove/
   matched_release.tsv
   matched_release_summary.json
-  matched_release_overview.mp4
-  matched_release_overview_poster.png
+  matched_release_N30_overview.mp4
+  matched_release_N30_overview_poster.png
 ```
 
 每个 branch 必须保存：
@@ -266,4 +269,3 @@ pilot 满足以下条件即可进入多起点阶段：
 最终允许的安全结论是：“在该显式 binder 模型和给定制备历史下，撤掉 protein--DNA
 attraction 是否使一个已形成、unknotted 的 DNA globule 膨胀。”它不能直接外推成实验中的
 去蛋白酶时间尺度，也不能把 `N_prot=30` 换算成 30 个真实 topo IIα 分子或某个 pM 数值。
-

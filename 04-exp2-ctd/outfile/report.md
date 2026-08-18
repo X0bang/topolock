@@ -982,3 +982,27 @@ soft catalytic segment 恢复为普通 DNA，并关闭后续 strand passage。�
 `phi_eff(t)`、contacts 和回到无 CTD control 区间的时间；相同 camera 并排动画用于展示。
 这检验 CTD 对**团块维持**的必要性，而不是 nucleation。单一 checkpoint 只作 pilot，正式
 统计需 4--8 个独立、unknotted、已压实的 matched starts。
+
+### 11.4 N_prot=30 matched-release pilot：从建议到实测
+
+上述 matched experiment 已在
+[`CDT-explicit-particles-line/matched-release/`](../CDT-explicit-particles-line/matched-release/)
+落地。三支从同一个 `M30_eps3.5_rep04` step 4,000,000 restart 分叉，三份 DNA 起始坐标
+逐位相同，并统一硬化已有 soft topo segment、关闭后续 strand passage：
+
+| branch | 干预 | release time | late `R_g` | endpoint contacts |
+|---|---|---:|---:|---:|
+| `retain` | 30 particles，attraction ON | right-censored | 25.56σ | 338 |
+| `binding_off` | 保留 30 particles，仅 WCA | 5.50e5 steps | 30.63σ | 0 |
+| `remove` | 删除 30 particles | 1.184e6 steps | 29.53σ | 0 |
+
+release 定义预先固定为 `R_g>=28.31σ` 持续 50,000 steps，阈值来自独立 `N_prot=0`
+control ensemble 的 Q1。首个 2e6-step 窗口因三支 late drift 都超过 5% 而按方案自动延长，
+最终总 release 窗为 4e6 steps、每支 2,001 个真实帧。三支起点和终点均为 `UN`，故观察到的
+膨胀不是新 strand passage 或 knot locking 造成的。
+
+这个单起点 pilot 给出积极且更强的因果证据：同一已压实构象在保留显式 attraction 时维持
+较紧，关闭 attraction 或删除 particles 后均回到 control-like 疏松范围；两种撤除方式结果
+接近，说明主要效应来自 attraction，而非 protein 排除体积。它回答 maintenance necessity，
+不回答 nucleation；正式群体结论仍需 4--8 个独立 starts。完整审计、数据位置和作图说明见
+[`matched-release/outfile/report.md`](../CDT-explicit-particles-line/matched-release/outfile/report.md)。

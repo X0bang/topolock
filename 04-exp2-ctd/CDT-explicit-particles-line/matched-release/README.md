@@ -11,5 +11,9 @@ CTD 的保留方式。
 - `analysis/`：paired time-series、release time 与动画；
 - `outfile/`：本实验产物，默认不进入 Git。
 
-当前状态：**方案已确定，尚未实现脚本，也尚未提交 MD。**
-
+当前状态：restart 分叉与 2,000-step smoke test 均已通过；三支正式 pilot 已按预注册规则从
+2,000,000 steps 自动延长至 **4,000,000 steps**。`binding_off` 与 `remove` 分别在释放后
+550,000 和 1,184,000 steps 进入无 CTD control 区间，`retain` 到终点仍为 right-censored。
+固定尺度三联动画已输出为
+[`matched_release_N30_overview.mp4`](../../outfile/video/matched_release_N30_overview.mp4)。
+详细结果、数据位置与结论边界见 [`outfile/report.md`](outfile/report.md)。

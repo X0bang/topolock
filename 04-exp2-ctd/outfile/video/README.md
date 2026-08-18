@@ -101,25 +101,35 @@ headless PyMOL 入口为
 这支独立 control 动画只说明“无 CTD 条件下代表性后段保持较展开”；它与含 CTD 视频不是
 同一个初态，不能单独证明 CTD 对凝聚的因果作用。更强的检验是下面的 matched release。
 
-## matched release：建议的因果检验
+## matched release：同一凝聚构象的三分支因果动画
 
-建议第一个 pilot 从 `B-transition/M30_eps3.5_rep04/restart.4000000.lmp` 开始：它与现有显式
-动画处于同一参数层（`N_prot=30, eps_P=3.5 k_BT`），step 4,000,000 的
-`R_g=22.52σ`，明显低于上述无 CTD control 的 `31.12σ`；而且 step 3,900,000--4,000,000
-的 11 个采样帧连续判为 `UN`。这一点很重要：若从 knotted 构象释放，结本身可能维持紧凑，
-会把“CTD 被移除但仍不散开”变成不可解释结果。不要把更紧的 `M30_eps3.5_rep02` 作为主
-matched start，因为它在 step 4,000,000 是 knotted。
+[`matched_release_N30_overview.mp4`](matched_release_N30_overview.mp4) 已实现上述更强检验。
+它从 `B-transition/M30_eps3.5_rep04/restart.4000000.lmp` 的同一个 unknotted checkpoint 分出：
 
-第一个 pilot 应从同一 checkpoint 分成：
+1. `retain`：30 个 particles 与 `eps_P=3.5 k_BT` attraction 均保留；
+2. `binding-off`：保留 30 个 particles，但 protein--DNA pair 改为纯 WCA；
+3. `remove`：删除全部 30 个 particles。
 
-1. `retain CTD`：保留 30 个 protein particles 与原 `eps_P`；
-2. `remove CTD`：删除全部 type-6 particles；
-3. 可选的 `binding-off`：保留 particles，但把 protein--DNA attraction 改为纯 WCA，用来
-   区分“失去桥联吸引”与“删除粒子/排除体积”两种效应。
+三个 panel 使用相同 PCA basis、相同固定空间尺度和同步时间轴。每个分支先独立渲染为方形
+总观，再无缩放地拼成 1920×1080 三联图，避免超宽 scene 把链压得过小。protein coordinates
+按 periodic box 映射到每帧 DNA 质心最近的 image；这只改变可视化 image，不改原始坐标或
+MD。灰线是完整 1000-bead ring；红球是显式 particles；仅 `retain` 中的淡橙色透明球表示
+`r_c=1.8σ` attraction range。`binding-off` 仍显示红色 particles，但不画 attraction halo；
+`remove` 没有 particles。状态栏给出 elapsed steps、`R_g` 和 DNA--protein contacts。
 
-所有分支都应关闭 topo relocation，并在分叉点把现存 soft catalytic segment 恢复为普通
-DNA 类型，避免释放阶段产生新的 strand passage。主读数为 `R_g(t)`、`phi_eff(t)`、
-DNA--protein contact 数以及进入无 CTD control `R_g` 区间的时间；动画使用相同 camera 和
-并排时间轴。这个实验检验的是 CTD 对**已形成团块的维持是否必要**，不直接检验 nucleation。
-一个 checkpoint 只适合作为 visual pilot；正式推断至少应使用 4--8 个独立、unknotted、
+动画覆盖 step 4,000,000--8,000,000 的整个 4e6-step release 窗口，每隔 10 个真实 source
+frames 取一帧，共 201 帧、10 fps、20.1 s；没有插值、重复帧、逐帧旋转或动态缩放。
+`binding-off` 和 `remove` 分别在 elapsed 5.50e5 与 1.184e6 steps 进入预注册无 CTD control
+区间，`retain` 到终点仍未进入。三支起点与终点均为 `UN`，且 release 阶段不允许新
+strand passage。
+
+重建入口为
+[`make_matched_release_movie.py`](../../CDT-explicit-particles-line/matched-release/analysis/make_matched_release_movie.py)，
+headless renderer 为
+[`render_matched_release_pymol.py`](../../CDT-explicit-particles-line/matched-release/analysis/render_matched_release_pymol.py)；
+逐帧来源、camera、visual encoding 与 `ffprobe`/完整解码 QA 保存在
+[`matched_release_N30_overview.json`](matched_release_N30_overview.json)。
+
+这支视频直观支持 CTD attraction 对**已形成团块的维持**是必要的，不直接检验 nucleation。
+一个 checkpoint 仍只适合作为 mechanistic pilot；正式推断至少需要 4--8 个独立、unknotted、
 已压实的 matched starts。

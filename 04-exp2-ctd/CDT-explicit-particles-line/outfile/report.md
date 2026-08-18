@@ -93,3 +93,23 @@ camera 的全链总观，
 protein--DNA attraction 的 `binding-off` 分支；三者都应硬化现存 soft topo segment 并关闭
 后续 strand passage。选择 unknot 是为了避免 topological lock 掩盖释放后的膨胀。
 该 checkpoint 适合第一支 visual pilot，正式统计仍需 4--8 个独立 matched starts。
+
+## N_prot=30 matched-release pilot（2026-08-18）
+
+上述建议已经落地到 [`matched-release/`](../matched-release/)。三支从同一个
+`M30_eps3.5_rep04` step 4,000,000 checkpoint 分叉，DNA 初始坐标逐位相同：
+
+- `retain`：保留 30 个 particles 与 `eps_P=3.5 k_BT` attraction；
+- `binding_off`：保留 particles，但 protein--DNA pair 改为纯 WCA；
+- `remove`：删除全部 30 个 particles，且 `compress no` 保留 DNA IDs。
+
+三支均把 source soft topo segment 硬化并关闭后续 strand passage。按预注册规则先跑
+2e6 steps，因 late drift 超过 5% 自动追加至 release 总长 4e6 steps。`binding_off` 与
+`remove` 分别在 5.50e5 和 1.184e6 steps 后进入无 CTD control 区间；`retain` 到终点仍未
+进入。最终 late `R_g` 分别为 25.56、30.63、29.53σ，endpoint contacts 分别为 338、0、0。
+三支起点与终点均判为 `UN`，排除了残留 knot 维持团块这一混杂。
+
+因此，这个单起点 pilot 支持：**显式 CTD-like attraction 对该已形成团块的维持是必要的；
+type-6 粒子的排除体积不是主要原因。** 该结论是 matched mechanistic proof-of-principle，
+不是群体 effect size；正式推断仍需 4--8 个独立 starts。完整数字、原始数据路径、画图方法和
+审计证据见 [`matched-release/outfile/report.md`](../matched-release/outfile/report.md)。

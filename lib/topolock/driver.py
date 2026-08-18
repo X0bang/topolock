@@ -173,6 +173,13 @@ class RunSpec:
     prot_eps_prep: float = 0.0
     prot_prep_steps: int = 0
 
+    # --- checkpoint 上的显式蛋白 release 干预（matched-release 专用）------
+    # 默认值不发任何新命令。非默认值只允许从精确 checkpoint 恢复时使用；
+    # source spec 仍保留 prot_n=30，`remove` 表示“起点有 30 个、分叉时删除”，
+    # 不能伪装成普通 prot_n=0 control。
+    resume_harden_topo: bool = False
+    prot_release_mode: str = "retain"   # retain / binding_off / remove
+
     # --- 压缩阶段的轨迹（只为做动画，物理上没有任何作用）--------------------
     # 0 = 不写，一条 LAMMPS 命令都不多发；01/03 的既有批次全部取默认值。
     # >0 时压缩阶段单独写一份 `traj_compress.lammpstrj`，**不进 traj 的 part 序列**，
@@ -411,7 +418,7 @@ def _dump_commands(spec: RunSpec, out_dir: Path, part: int) -> list[str]:
         f"{out_dir / df.part_file(df.TRAJ_FILE, part)} id type xu yu zu",
         "dump_modify traj sort id",
     ]
-    if spec.prot_n:
+    if spec.prot_n and spec.prot_release_mode != "remove":
         cmds += [
             f"dump protraj prot custom {spec.dump_every} "
             f"{out_dir / df.part_file('traj_prot.lammpstrj', part)} id type xu yu zu",
@@ -586,6 +593,34 @@ def _write_checkpoint(lmp, out_dir: Path, *, step: int, cycle: int, loc: int,
 
 def _validate(spec: RunSpec) -> None:
     """入口处一次性挡住配置矛盾。这些错误跑起来之后要么静默、要么在几小时后才炸。"""
+    if spec.prot_release_mode not in {"retain", "binding_off", "remove"}:
+        raise ValueError(
+            "prot_release_mode must be retain, binding_off, or remove; got "
+            f"{spec.prot_release_mode!r}"
+        )
+    if spec.prot_release_mode != "retain":
+        if not spec.prot_n:
+            raise ValueError(
+                f"prot_release_mode={spec.prot_release_mode!r} needs prot_n>0: "
+                "the source checkpoint must actually contain proteins"
+            )
+        if spec.topo_enabled:
+            raise ValueError(
+                f"prot_release_mode={spec.prot_release_mode!r} requires "
+                "topo_enabled=False so release cannot be confounded by new strand passage"
+            )
+        if not spec.resume_harden_topo:
+            raise ValueError(
+                f"prot_release_mode={spec.prot_release_mode!r} requires "
+                "resume_harden_topo=True; otherwise type-4/5 soft beads from the source "
+                "restart would remain permeable"
+            )
+    if spec.resume_harden_topo and spec.topo_enabled:
+        raise ValueError(
+            "resume_harden_topo=True requires topo_enabled=False: hardening and then "
+            "placing another soft topo segment would be contradictory"
+        )
+
     pe = spec.passage_every
     if pe is not None:
         if pe <= 0:
@@ -664,6 +699,50 @@ def _validate(spec: RunSpec) -> None:
             "max_density picks the segment from the local density of a segment that "
             "is never actually placed"
         )
+
+
+def _validate_resume_transform(spec: RunSpec, state: _Resume | None) -> None:
+    """Release 干预只能作用于精确 checkpoint，绝不允许从头跑或热重启。"""
+    requested = spec.resume_harden_topo or spec.prot_release_mode != "retain"
+    if not requested:
+        return
+    if state is None or state.kind != "checkpoint":
+        got = "fresh start" if state is None else f"{state.kind} restart"
+        raise ValueError(
+            "matched-release transform requires an exact checkpoint restart; got " + got
+        )
+    if not spec.prot_n:
+        raise ValueError("matched-release transform requires prot_n>0")
+
+
+def _resume_transform_commands(spec: RunSpec) -> list[str]:
+    """返回 matched-release 在 `read_restart + include ff` 后执行的命令。"""
+    commands: list[str] = []
+    if spec.resume_harden_topo:
+        commands += ["set type 4 type 1", "set type 5 type 1"]
+
+    if spec.prot_release_mode == "binding_off":
+        # 不能只把 (*,6) 从第二个 lj/cut 子样式改到 WCA：那会让吸引
+        # lj/cut 子样式变成 0 个 pair 使用，LAMMPS 在 init 时以
+        # `Pair hybrid sub-style lj/cut is not used` 拒绝运行。这里把整个
+        # pair table 切回与 ff_nar2022.lam 同形的 WCA+soft 两子样式；
+        # type 6 因此和普通 DNA 一样只有 WCA 排斥。
+        commands += [
+            "pair_style hybrid lj/cut 1.12246 soft 1.12246",
+            "pair_modify shift yes",
+            "pair_coeff * * lj/cut 1.0 1.0 1.12246",
+            f"pair_coeff * 4 soft {spec.topo_soft_A} 1.12246",
+            f"pair_coeff * 5 soft {spec.topo_soft_mem} 1.12246",
+        ]
+    elif spec.prot_release_mode == "remove":
+        # `compress no` 是硬约束：DNA IDs 1..N 是判型/穿越检测的链顺序，删除
+        # 尾部 protein 后不能让 LAMMPS 重新编号。
+        commands.append("delete_atoms group prot compress no")
+
+    if commands:
+        # set / pair_coeff / delete_atoms 都会使已有 neighbor/setup 失效。
+        commands.append("run 0 pre yes post no")
+    return commands
 
 
 def _check_gather_order(lmp, spec: RunSpec) -> None:
@@ -929,6 +1008,7 @@ def run_simulation(spec: RunSpec, out_dir: Path, *, verbose: bool = True,
     n_cycles = spec.n_cycles()
     ck_every = spec.dump_every if checkpoint_every is None else checkpoint_every
     state = _plan_resume(spec, out_dir) if resume else None
+    _validate_resume_transform(spec, state)
     part = state.part if state else 0
 
     if state is not None:
@@ -962,11 +1042,41 @@ def run_simulation(spec: RunSpec, out_dir: Path, *, verbose: bool = True,
         for c in _setup_commands(spec, out_dir, state=state, part=part):
             lmp.command(c)
 
-        want = spec.n_beads + spec.prot_n
+        transform_commands = _resume_transform_commands(spec)
+        for c in transform_commands:
+            lmp.command(c)
+
+        if transform_commands:
+            atom_types = np.array(lmp.gather_atoms("type", 0, 1), dtype=np.int64)
+            values, counts = np.unique(atom_types, return_counts=True)
+            (out_dir / df.part_file("resume_transform.json", part)).write_text(
+                json.dumps({
+                    "source_kind": state.kind,
+                    "source_step": state.step,
+                    "resume_harden_topo": spec.resume_harden_topo,
+                    "prot_release_mode": spec.prot_release_mode,
+                    "commands": transform_commands,
+                    "n_atoms_after_transform": int(lmp.get_natoms()),
+                    "type_counts_after_transform": {
+                        str(int(v)): int(n) for v, n in zip(values, counts)
+                    },
+                    "dna_type4_after_transform": int(np.count_nonzero(
+                        atom_types[:spec.n_beads] == 4
+                    )),
+                    "dna_type5_after_transform": int(np.count_nonzero(
+                        atom_types[:spec.n_beads] == 5
+                    )),
+                }, indent=2) + "\n",
+                encoding="utf-8",
+            )
+
+        live_proteins = 0 if spec.prot_release_mode == "remove" else spec.prot_n
+        want = spec.n_beads + live_proteins
         if lmp.get_natoms() != want:
             raise ValueError(
                 f"configuration has {lmp.get_natoms()} atoms but spec.n_beads="
-                f"{spec.n_beads} + prot_n={spec.prot_n} = {want}"
+                f"{spec.n_beads} + live proteins={live_proteins} = {want} "
+                f"(source prot_n={spec.prot_n}, release={spec.prot_release_mode})"
             )
 
         carry: list[dict] = []          # 制备段交棒给生产段的桥，见 ctd.BridgeSet.adopt

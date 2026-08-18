@@ -154,6 +154,22 @@ try:
 except Exception as e:  # noqa: BLE001
     fail += 1
     print(f"  FAIL C6 合法配置被拒: {e}")
+raises("C7 release mode 拼错要报错",
+       lambda: driver._validate(spec(prot_release_mode="vanish")),
+       "prot_release_mode")
+raises("C8 remove 但 source 无 protein 要报错",
+       lambda: driver._validate(spec(prot_release_mode="remove",
+                                     resume_harden_topo=True, topo_enabled=False)),
+       "prot_n>0")
+raises("C9 binding_off 不硬化 topo 要报错",
+       lambda: driver._validate(spec(prot_n=10, ff_include=FF_B,
+                                     prot_release_mode="binding_off",
+                                     topo_enabled=False)),
+       "resume_harden_topo")
+raises("C10 harden 与 topo_enabled=True 冲突",
+       lambda: driver._validate(spec(prot_n=10, ff_include=FF_B,
+                                     resume_harden_topo=True)),
+       "topo_enabled=False")
 
 # ===========================================================================
 # D. 默认值下命令序列逐字不变（01 / 03 / restraint 线不能被碰到）
@@ -212,6 +228,37 @@ st = driver._Resume(kind="checkpoint", step=1000, cycle=1, loc=0,
 c_res = driver._setup_commands(sprep, out, state=st, part=1)
 check("D15 续跑用生产 eps（制备属于初态，不重跑）",
       any("epsP" in c and "3" in c for c in c_res), str(c_res[:6]))
+
+# matched-release：默认不发命令；三种分支只改变预注册的那一项
+check("D16 默认 retain 不发 restart transform",
+      driver._resume_transform_commands(sbr) == [])
+sretain = spec(prot_n=30, ff_include=FF_B, topo_enabled=False,
+               topo_placement="static", resume_harden_topo=True)
+driver._validate(sretain)
+check("D17 retain 只硬化 type 4/5 并 setup",
+      driver._resume_transform_commands(sretain) == [
+          "set type 4 type 1", "set type 5 type 1", "run 0 pre yes post no"
+      ])
+soff = spec(prot_n=30, ff_include=FF_B, topo_enabled=False,
+            topo_placement="static", resume_harden_topo=True,
+            prot_release_mode="binding_off")
+driver._validate(soff)
+coff = driver._resume_transform_commands(soff)
+check("D18 binding_off 将 (*,6) 改成 WCA",
+      "pair_style hybrid lj/cut 1.12246 soft 1.12246" in coff
+      and "pair_coeff * * lj/cut 1.0 1.0 1.12246" in coff
+      and not any("lj/cut 2" in c for c in coff), str(coff))
+sremove = spec(prot_n=30, ff_include=FF_B, topo_enabled=False,
+               topo_placement="static", resume_harden_topo=True,
+               prot_release_mode="remove")
+driver._validate(sremove)
+cremove = driver._resume_transform_commands(sremove)
+check("D19 remove 删除 prot 且禁止重编号",
+      "delete_atoms group prot compress no" in cremove, str(cremove))
+raises("D20 release transform 拒绝 fresh start",
+       lambda: driver._validate_resume_transform(sremove, None), "exact checkpoint")
+driver._validate_resume_transform(sremove, st)
+ok += 1
 
 print(f"\nbrackley self-check: {ok}/{ok + fail}")
 if fail:

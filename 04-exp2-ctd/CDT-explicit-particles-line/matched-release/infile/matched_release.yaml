@@ -1,0 +1,21 @@
+# N_prot=30 matched-release pilot.  Source data are read-only.
+source:
+  batch: B-transition
+  tag: M30_eps3.5_rep04
+  checkpoint_step: 4000000
+  expected_n_prot: 30
+  expected_eps: 3.5
+
+release:
+  batch: MR30-rep04
+  branches: [retain, binding_off, remove]
+  seed: 30310820
+  extra_steps: 2000000
+  dump_every: 2000
+  checkpoint_every: 200000
+  jobs: 3
+
+analysis:
+  control_rg_q1: 28.31
+  persistence_steps: 50000
+  late_fraction: 0.20
