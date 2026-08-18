@@ -15,6 +15,7 @@ isotropic binder 模型，而不是 2020 年的 patchy rigid-body 模型。
 - `script/run_brackley.py`：显式粒子派发入口；
 - `analysis/compaction.py`：共享压实分析的本线入口；
 - `analysis/periodic_topology.py`：固定网格结型与 endpoint-resistant 分析；
+- `matched-release/`：`N_prot=30` 的同起点 retain/binding-off/remove 因果干预；
 - `outfile/`：B-pilot、B-down、B-periodic、B-transition 及探针结果；
 - `outfile/report.md`：本线阶段结论和数据索引。
 
