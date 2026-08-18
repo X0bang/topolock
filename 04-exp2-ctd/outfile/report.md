@@ -957,3 +957,28 @@ phase、timestep、bound segments；只删除标题/文件名、`segment separat
 `bound segments N`；其他 particles 仍是浅橙色。两支视频均为 1920×1080、
 H.264/yuv420p，逐帧正向播放，无插值或人工移动坐标；`ffprobe` 帧数与完整解码
 均通过。详细事件、重建命令和 QA 见 [`video/README.md`](video/README.md)。
+
+### 11.3 无 CTD 对照与 matched release 的推荐起点
+
+新增的 [`explicit_no_ctd_overview.mp4`](video/explicit_no_ctd_overview.mp4) 直接使用已有
+`B-transition/ctrl_M0_eps3.5_rep22`，没有运行新 MD。自动选择的稳定窗口为 step
+2,810,000--4,000,000，共 120 个真实连续帧；`R_g=31.12±0.75σ`、相对线性漂移
+`−0.81%`，每帧严格是 1000 个 DNA beads、0 个 explicit CTD particles。成品为固定
+camera 的完整 ring 总观，1920×1080、H.264/yuv420p、12 fps、10.0 s；无插值或重复帧，
+`ffprobe` 计数与完整解码通过。可重复入口为
+[`make_no_ctd_animation.py`](../CDT-explicit-particles-line/analysis/make_no_ctd_animation.py)，
+选择排名与 QA 在 [`explicit_no_ctd_overview.json`](video/explicit_no_ctd_overview.json)。
+
+独立无 CTD control 与含 CTD 视频起点不同，因而只提供直观对照，不能单独证明因果。
+更严格的下一步是从同一 condensed restart 分叉。首个 visual pilot 推荐
+`B-transition/M30_eps3.5_rep04/restart.4000000.lmp`：它与显式视频同处
+`N_prot=30, eps_P=3.5 k_BT`，endpoint `R_g=22.52σ`，且 step 3.90e6--4.00e6 的 11 个
+采样帧连续为 `UN`。不选更紧的 `rep02`，因为其 endpoint 已经 knotted，释放后即使不膨胀也
+无法区分是 CTD 维持还是 knot locking。
+
+matched release 至少设 `retain CTD` 与 `remove CTD` 两支，可增加“保留 particles 但把
+protein--DNA attraction 改为纯 WCA”的 `binding-off` 支。所有分支在分叉时都应把现存
+soft catalytic segment 恢复为普通 DNA，并关闭后续 strand passage。读数为 `R_g(t)`、
+`phi_eff(t)`、contacts 和回到无 CTD control 区间的时间；相同 camera 并排动画用于展示。
+这检验 CTD 对**团块维持**的必要性，而不是 nucleation。单一 checkpoint 只作 pilot，正式
+统计需 4--8 个独立、unknotted、已压实的 matched starts。

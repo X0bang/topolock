@@ -36,6 +36,9 @@
 !04-exp2-ctd/outfile/video/explicit_ctd_multisegment_overview.mp4
 !04-exp2-ctd/outfile/video/explicit_ctd_multisegment_overview_poster.png
 !04-exp2-ctd/outfile/video/explicit_ctd_capture.json
+!04-exp2-ctd/outfile/video/explicit_no_ctd_overview.mp4
+!04-exp2-ctd/outfile/video/explicit_no_ctd_overview.png
+!04-exp2-ctd/outfile/video/explicit_no_ctd_overview.json
 # 例外二：探针脚本是**代码**，被 plan.md / report.md 逐个按路径引用 ——
 # 不进版本库的话那些引用在别人 clone 出来的仓库里全是死链接。
 # ⚠️ 目录本身必须先解除忽略，否则 git 根本不会下降进去看里面的 *.py。

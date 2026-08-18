@@ -80,3 +80,46 @@ basis/span 固定、tracked core 与淡橙色 attraction zone 分层，并且四
 安全图注为：**Representative explicit particle capturing multiple contour-separated regions of
 one circular DNA chain.** 这两支视频展示模型中真实发生的接触形成，不单独估计 attraction
 strength、事件频率或因果效应；概率、压实与拓扑结论仍以完整 replica 集合为准。
+
+## 无 CTD 独立对照动画
+
+[`explicit_no_ctd_overview.mp4`](explicit_no_ctd_overview.mp4) 来自已有的
+`B-transition/ctrl_M0_eps3.5_rep22`，没有运行新 MD。脚本只在 32 条完整 `M=0` 控制轨迹中
+选择稳定且接近 control ensemble 中位数的后段；最终窗口为 step 2,810,000--4,000,000，
+包含 120 个真实连续采样帧，`R_g=31.12±0.75σ`，线性相对漂移为 `−0.81%`。每帧均只有
+1000 个 DNA beads，显式 CTD particle 数严格为 0。
+
+视频采用固定 PCA basis、固定 union span 和逐帧 COM translation；没有旋转跟拍、缩放、
+插值或重复帧。成品为 1920×1080、H.264/yuv420p、12 fps、120 帧、10.0 s，`ffprobe`
+逐帧计数和完整解码均通过。重建入口为
+[`make_no_ctd_animation.py`](../../CDT-explicit-particles-line/analysis/make_no_ctd_animation.py)，
+headless PyMOL 入口为
+[`render_no_ctd_pymol.py`](../../CDT-explicit-particles-line/analysis/render_no_ctd_pymol.py)，
+完整选择排名、camera 和 QA 记录在
+[`explicit_no_ctd_overview.json`](explicit_no_ctd_overview.json)。
+
+这支独立 control 动画只说明“无 CTD 条件下代表性后段保持较展开”；它与含 CTD 视频不是
+同一个初态，不能单独证明 CTD 对凝聚的因果作用。更强的检验是下面的 matched release。
+
+## matched release：建议的因果检验
+
+建议第一个 pilot 从 `B-transition/M30_eps3.5_rep04/restart.4000000.lmp` 开始：它与现有显式
+动画处于同一参数层（`N_prot=30, eps_P=3.5 k_BT`），step 4,000,000 的
+`R_g=22.52σ`，明显低于上述无 CTD control 的 `31.12σ`；而且 step 3,900,000--4,000,000
+的 11 个采样帧连续判为 `UN`。这一点很重要：若从 knotted 构象释放，结本身可能维持紧凑，
+会把“CTD 被移除但仍不散开”变成不可解释结果。不要把更紧的 `M30_eps3.5_rep02` 作为主
+matched start，因为它在 step 4,000,000 是 knotted。
+
+第一个 pilot 应从同一 checkpoint 分成：
+
+1. `retain CTD`：保留 30 个 protein particles 与原 `eps_P`；
+2. `remove CTD`：删除全部 type-6 particles；
+3. 可选的 `binding-off`：保留 particles，但把 protein--DNA attraction 改为纯 WCA，用来
+   区分“失去桥联吸引”与“删除粒子/排除体积”两种效应。
+
+所有分支都应关闭 topo relocation，并在分叉点把现存 soft catalytic segment 恢复为普通
+DNA 类型，避免释放阶段产生新的 strand passage。主读数为 `R_g(t)`、`phi_eff(t)`、
+DNA--protein contact 数以及进入无 CTD control `R_g` 区间的时间；动画使用相同 camera 和
+并排时间轴。这个实验检验的是 CTD 对**已形成团块的维持是否必要**，不直接检验 nucleation。
+一个 checkpoint 只适合作为 visual pilot；正式推断至少应使用 4--8 个独立、unknotted、
+已压实的 matched starts。

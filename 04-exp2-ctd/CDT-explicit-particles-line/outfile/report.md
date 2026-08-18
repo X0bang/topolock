@@ -74,3 +74,22 @@ H.264/yuv420p，完整解码和逐帧 QA 均通过。生成脚本、manifest 与
 
 这些视频显示模型中真实发生的接触形成，但不单独承担 attraction 因果或群体频率结论；
 概率与压实结论仍来自完整 replica 集合。
+
+## 无 CTD 动画与 matched-release 设计（2026-08-18）
+
+新增 `analysis/make_no_ctd_animation.py` 与 `analysis/render_no_ctd_pymol.py`，从已有的 32 条
+`B-transition/ctrl_M0_eps3.5_rep*` 中自动选择完整且稳定的后段。选中的
+`ctrl_M0_eps3.5_rep22` 在 step 2.81e6--4.00e6 的 120 帧中
+`R_g=31.12±0.75σ`、相对线性漂移 `−0.81%`；每帧严格包含 1000 个 DNA beads 和 0 个
+CTD particles。输出
+[`explicit_no_ctd_overview.mp4`](../../outfile/video/explicit_no_ctd_overview.mp4) 为固定
+camera 的全链总观，
+1920×1080、H.264/yuv420p、12 fps、10.0 s，无插值或复制帧；120 帧计数与完整解码通过。
+
+这支动画是**独立 control**，不是 matched causal test。下一步建议从
+`B-transition/M30_eps3.5_rep04/restart.4000000.lmp` 做 matched release：该构象与现有视频
+同为 `N_prot=30, eps_P=3.5 k_BT`，endpoint `R_g=22.52σ`，且 step 3.90e6--4.00e6 的
+11 个采样帧连续为 `UN`。主分支为 `retain CTD` 与 `remove CTD`，可增加保留粒子但关闭
+protein--DNA attraction 的 `binding-off` 分支；三者都应硬化现存 soft topo segment 并关闭
+后续 strand passage。选择 unknot 是为了避免 topological lock 掩盖释放后的膨胀。
+该 checkpoint 适合第一支 visual pilot，正式统计仍需 4--8 个独立 matched starts。
