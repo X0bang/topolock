@@ -47,31 +47,28 @@ protein 之间出现陡升。这与 BIA 的定性预期一致。`topo-off` 对�
 `N_prot` 也还没有映射到实验的 pM。结果支持“显式 BIA 能产生协同性压实并改变拓扑终点”，
 但不能把 20–30 的模拟阈值直接等同于实验的 78 pM。
 
-## 显式 binder 动画（2026-08-17 重做）
+## 显式 binder 全链动画（2026-08-18 重做）
 
 为避免 `dump_every=10000` 的统计轨迹在视觉上造成 contact identity 跳变，新增
 `script/run_video_trajectory.py`：从 `B-transition/M30_eps3.5_rep02` 的 4e6-step checkpoint
 精确续跑 2e5 步，只把 dump cadence 改为 200，物理参数与 RNG state 均继承。dense 轨迹位于
 `outfile/V-movie/M30_eps3.5_rep02_dense/`，共 1001 帧。
 
-`analysis/make_ctd_animation.py` 在全部 protein/window 上自动筛选事件，选中 particle #1023
-的 200 帧窗口（step 4132600–4172400）：每帧同时接触 3–6 个 contour-separated segments，
-contact-set 相邻 Jaccard 中位 0.806。新版用 `analysis/render_ctd_movie_pymol.py` 输出固定
-orthographic camera、固定 contour colors、显式 CTD sphere、`1.8σ` attraction shell，并把
-作用球内的 DNA beads 放大；按反馈删除标题栏，只保留机制图例。最终为
-1920×1080、20 fps、200 帧、10 s。七项自动 QA 全部
-通过，交付物和可重复命令见步骤根 `outfile/video/README.md`。
+`analysis/make_ctd_capture_movies.py` 在全部 particle/window 上自动筛选真实 transition，最终
+只交付完整 ring 的固定总观，不保留特写。`explicit_ctd_capture_overview.mp4` 选中 particle
+#1005：捕获前 50/50 帧仅 1 个 segment，捕获后 95/100 帧 ≥2 个 segments。新增的
+`explicit_ctd_multisegment_overview.mp4` 选中 particle #1023：捕获前 20/20 帧仅 1 个
+segment，捕获后 69/73 帧 ≥3 个，post median=4、max=5；整条 dense trajectory 的单粒子
+瞬时最大值为 9。
 
-这段视频的科学表述限于“一个代表性的显式 binder 同时接触多个 contour-separated DNA
-segments”。它显示模型中真实发生的持续接触，不单独承担 attraction 因果或群体频率结论。
+两支视频都显示完整 1000-bead ring；橙色实心球为 CTD core，淡橙色透明球为 `r<1.8σ`
+attraction zone，彩色粗线是同一 ring 上固定的 contour-separated regions，其余全部显式
+CTD-like particles 用较小的浅橙色实心球显示。覆盖文字保留 tracked CTD、attraction zone、
+other particles 图例以及 phase、timestep、bound segments；删除标题/文件名、segment
+separation 和两条 contour/contact 解释句。右下角保留 `10σ` scale bar。成品分别为
+150 帧/7.50 s 与 93 帧/4.65 s，均为 1920×1080、20 fps、
+H.264/yuv420p，完整解码和逐帧 QA 均通过。生成脚本、manifest 与重建命令见步骤根
+`outfile/video/README.md`。
 
-为进一步显示桥联的形成过程，2026-08-18 新增两份同时间轴视频。自动筛选得到 particle
-#1005 的真实 `1→2 segments` 事件：step 4121000 时第二段最近距离为 2.65σ、两段中心相距
-7.33σ；step 4131000 第二段跨入 `r<1.8σ`（1.42σ）；step 4150800 仍保持双段接触，
-两段中心距降至 2.57σ。捕获前 50/50 帧不超过一个 segment，捕获后 95/100 帧同时接触两个。
-
-`outfile/video/explicit_ctd_capture_closeup.mp4` 只显示两段 DNA 与被跟踪粒子；
-`explicit_ctd_capture_overview.mp4` 显示完整 ring 与全部显式 particles。两者使用相同 150 个
-正向 source frames，没有倒放、插值或人为移动分子坐标。生成脚本为
-`analysis/make_ctd_capture_movies.py` 与 `analysis/render_ctd_capture_pymol.py`，完整 QA 和重建
-命令见步骤根 `outfile/video/README.md`。
+这些视频显示模型中真实发生的接触形成，但不单独承担 attraction 因果或群体频率结论；
+概率与压实结论仍来自完整 replica 集合。

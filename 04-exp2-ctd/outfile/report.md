@@ -924,7 +924,7 @@ PDF/SVG/PNG 导出流程；03 作为 house style，而不机械约束 04 的 plo
 字体均嵌入。XeLaTeX 最终编译为 3 页，0 overfull/underfull，
 `main.pdf` 与上级 `report.pdf` 逐字相同。
 
-### 11.2 一颗显式 binder 同时吸引多个 DNA 片段的动画
+### 11.2 一颗显式 binder 捕获多个 DNA 片段的全链动画
 
 统计生产轨迹的 `dump_every=1e4` 足够做 endpoint，但不足以稳定追踪接触身份。为此新增
 [`run_video_trajectory.py`](../CDT-explicit-particles-line/script/run_video_trajectory.py)：从
@@ -932,30 +932,26 @@ PDF/SVG/PNG 导出流程；03 作为 house style，而不机械约束 04 的 plo
 dump cadence 改为 200；坐标、速度、atom types、topo segment、RNG state 与全部物理参数
 都继承原 run。dense 轨迹独立写到 `V-movie/M30_eps3.5_rep02_dense`，不修改正式结果。
 
-[`make_ctd_animation.py`](../CDT-explicit-particles-line/analysis/make_ctd_animation.py) 对 30 个
-protein × 1001 帧自动筛选持续 multi-segment contact，最终选中 particle `#1023`、step
-4,132,600–4,172,400 的 200 帧窗口。它在 200/200 帧中同时接触至少 3 个
-contour-separated DNA segments（min/median/max=3/4/6），contact beads 为 8/24/34，
-相邻 contact-set Jaccard 中位 0.806。
+[`make_ctd_capture_movies.py`](../CDT-explicit-particles-line/analysis/make_ctd_capture_movies.py)
+在 30 个 particles × 1001 帧上自动筛选两个真实 transition，最终交付只保留完整
+1000-bead ring 的固定总观，不保留特写：
 
-新版改用 PyMOL ray tracing：中央橙色 sphere 是显式 binder，半透明球壳是 `r_c=1.8σ`，
-三种颜色代表固定 contour identities；只有真实进入 `r<1.8σ` 作用球的 DNA beads 才会
-放大。画面不加标题栏，只保留解释符号含义的机制图例；右下角给出真实 `2σ` scale bar。
-局部相机只跟随同一 particle 平移，
-不逐帧旋转或缩放。交付物位于 [`video/`](video/)：H.264/yuv420p MP4（1920×1080、20 fps、
-200 帧、10.0 s）、同源 GIF、poster PNG 与 JSON manifest。七项自动 QA 全部通过。
+- [`explicit_ctd_capture_overview.mp4`](video/explicit_ctd_capture_overview.mp4)：particle #1005，
+  step 4,121,000–4,150,800；捕获前 50/50 帧仅接触 1 个 segment，捕获后 95/100 帧接触
+  ≥2 个 segments；150 帧、7.50 s。
+- [`explicit_ctd_multisegment_overview.mp4`](video/explicit_ctd_multisegment_overview.mp4)：
+  particle #1023，step 4,181,400–4,199,800；捕获前 20/20 帧仅接触 1 个 segment，捕获后
+  69/73 帧接触 ≥3 个 segments，post median=4、max=5；93 帧、4.65 s。
 
-安全图注为“Representative explicit binder simultaneously contacting multiple
-contour-separated DNA segments.” 这是单条真实轨迹的机制可视化，不单独证明 attraction
-因果或估计群体频率；概率与压实结论仍来自正式报告的完整 replica 集合。
+因此“同一 CTD 是否会吸引三段以上”的答案是肯定的；这里的“段”均为同一条 ring 上
+contour-separated regions，不是独立 DNA molecules。整条 dense trajectory 的单粒子瞬时
+segment count 最大为 9，这也反映当前 isotropic binder 没有严格 valence cap。
 
-按后续反馈又增加了同一捕获事件的局部版与总观版。particle `#1005` 在 step 4,131,000
-把第二个 contour-separated segment 纳入 `r<1.8σ`：第二段最近距离由窗口起点的 2.65σ
-降至 1.42σ，窗口终点仍为 1.16σ；两段中心距离从 7.33σ 降至 2.57σ。捕获前 50/50 帧
-不超过一个接触 segment，捕获后 95/100 帧为双段接触。
-
-[`explicit_ctd_capture_closeup.mp4`](video/explicit_ctd_capture_closeup.mp4) 只保留两个固定颜色
-的 DNA fragments 与中央粒子，突出“分开→进入作用球→共同 удерж住”；
-[`explicit_ctd_capture_overview.mp4`](video/explicit_ctd_capture_overview.mp4) 用同一 150 帧显示
-完整 ring 和全部显式 particles。两份视频均为 1920×1080、20 fps、7.5 s，严格正向播放，
-无插值、无人工坐标移动。
+画面用橙色实心球表示 CTD core、淡橙色透明球表示 `r<1.8σ` attraction zone；彩色粗线是
+固定 contour identities，淡灰细线是完整 ring，其他全部显式 CTD-like particles 以较小的
+浅橙色实心球显示。保留 tracked CTD、attraction zone、other particles 图例以及底部的
+phase、timestep、bound segments；只删除标题/文件名、`segment separation`、
+“two contour-separated DNA segments”和“enlarged beads are inside the attraction range”。
+右下角为真实 `10σ` scale bar。两支视频均为 1920×1080、
+20 fps、H.264/yuv420p，逐帧正向播放，无插值或人工移动坐标；`ffprobe` 帧数与完整解码
+均通过。详细事件、重建命令和 QA 见 [`video/README.md`](video/README.md)。
