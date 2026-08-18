@@ -64,3 +64,14 @@ orthographic camera、固定 contour colors、显式 CTD sphere、`1.8σ` attrac
 
 这段视频的科学表述限于“一个代表性的显式 binder 同时接触多个 contour-separated DNA
 segments”。它显示模型中真实发生的持续接触，不单独承担 attraction 因果或群体频率结论。
+
+为进一步显示桥联的形成过程，2026-08-18 新增两份同时间轴视频。自动筛选得到 particle
+#1005 的真实 `1→2 segments` 事件：step 4121000 时第二段最近距离为 2.65σ、两段中心相距
+7.33σ；step 4131000 第二段跨入 `r<1.8σ`（1.42σ）；step 4150800 仍保持双段接触，
+两段中心距降至 2.57σ。捕获前 50/50 帧不超过一个 segment，捕获后 95/100 帧同时接触两个。
+
+`outfile/video/explicit_ctd_capture_closeup.mp4` 只显示两段 DNA 与被跟踪粒子；
+`explicit_ctd_capture_overview.mp4` 显示完整 ring 与全部显式 particles。两者使用相同 150 个
+正向 source frames，没有倒放、插值或人为移动分子坐标。生成脚本为
+`analysis/make_ctd_capture_movies.py` 与 `analysis/render_ctd_capture_pymol.py`，完整 QA 和重建
+命令见步骤根 `outfile/video/README.md`。

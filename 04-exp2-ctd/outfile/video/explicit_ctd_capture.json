@@ -1,0 +1,55 @@
+{
+  "source_run": "CDT-explicit-particles-line/outfile/V-movie/M30_eps3.5_rep02_dense",
+  "source_dump_every_steps": 200,
+  "particle_id": 1005,
+  "particle_index_zero_based": 4,
+  "event_step": 4131000,
+  "window_step_start": 4121000,
+  "window_step_stop": 4150800,
+  "n_source_frames": 150,
+  "fps": 20,
+  "fixed_contour_anchor_beads_zero_based": [
+    818,
+    978
+  ],
+  "fixed_contour_half_width_beads": 12,
+  "selection": {
+    "pre_fraction_at_most_one_segment": 1.0,
+    "post_fraction_at_least_two_segments": 0.95,
+    "pre_segment_median": 1.0,
+    "post_segment_median": 2.0,
+    "post_segment_max": 2
+  },
+  "geometry": {
+    "segment_centre_separation_start_sigma": 7.332348088019017,
+    "segment_centre_separation_end_sigma": 2.5734671968288145,
+    "second_segment_min_distance_start_sigma": 2.648714684295011,
+    "second_segment_min_distance_at_capture_sigma": 1.4183763531940317,
+    "second_segment_min_distance_end_sigma": 1.1572919780677535
+  },
+  "encodings": {
+    "closeup": {
+      "width": 1920,
+      "height": 1080,
+      "pix_fmt": "yuv420p",
+      "r_frame_rate": "20/1",
+      "nb_read_frames": "150"
+    },
+    "overview": {
+      "width": 1920,
+      "height": 1080,
+      "pix_fmt": "yuv420p",
+      "r_frame_rate": "20/1",
+      "nb_read_frames": "150"
+    }
+  },
+  "qa": {
+    "real_forward_time_only": true,
+    "pre_window_at_most_one_segment_fraction_ge_0p8": true,
+    "post_window_two_segments_fraction_ge_0p7": true,
+    "second_segment_crosses_cutoff": true,
+    "same_frames_in_both_views": true,
+    "closeup_and_overview_1920x1080_yuv420p": true
+  },
+  "scientific_note": "The blue and green fragments are two regions of the same DNA ring. The event begins with one region bound and the second spatially separated; the second then enters r<1.8 sigma and remains co-bound."
+}

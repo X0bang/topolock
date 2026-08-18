@@ -85,3 +85,46 @@ manifest 的七项自动 QA 全部通过：连续 multi-segment contact、Jaccar
 contour-separated DNA segments.** 动画直接展示的是已实现 pair potential 下的一段持续接触
 几何；它不是 matched-control movie，也不单独估计 attraction strength 或事件频率。概率、
 压实与拓扑结论仍以完整 replica 集合为准。
+
+## “分开 → 捕获”的真实事件与总观（2026-08-18）
+
+持续桥联版从一开始就已有多段 DNA 位于作用球内，适合解释“桥联态是什么”，但不能直观看到
+桥如何形成。为回答这个问题，新增
+[`make_ctd_capture_movies.py`](../../CDT-explicit-particles-line/analysis/make_ctd_capture_movies.py)
+和 [`render_ctd_capture_pymol.py`](../../CDT-explicit-particles-line/analysis/render_ctd_capture_pymol.py)，
+从同一 dense trajectory 自动寻找真实的 `1 segment → ≥2 segments` 事件。
+
+最终选中 particle `#1005`：
+
+| 时刻 | 物理状态 |
+|---|---|
+| step 4121000 | 蓝段已接触；绿段在作用球外，第二段最近距离 `2.65σ`；两段中心相距 `7.33σ` |
+| step 4131000 | 绿段进入 `r<1.8σ`；第二段最近距离降至 `1.42σ`，接触数变为 `2/2` |
+| step 4150800 | 两段仍共同被 удерж住；绿段最近距离 `1.16σ`，两段中心相距 `2.57σ` |
+
+这是 150 个连续 source frames 的正向时间过程，没有倒放、插值或人工移动坐标。捕获前的
+50 帧全部不超过一个接触 segment；捕获后的 100 帧中 95% 同时接触两个 segments。
+
+两份视频共享相同粒子、相同事件和相同时间轴：
+
+- `explicit_ctd_capture_closeup.mp4`：只显示蓝、绿两段与 particle #1005。相机跟随粒子
+  平移，便于直接观察绿段如何进入透明 attraction shell；
+- `explicit_ctd_capture_overview.mp4`：显示完整 1000-bead ring、全部显式 particles，并在
+  全链中高亮同一蓝/绿两段和 particle #1005；
+- 两者均为 1920×1080、20 fps、150 帧、7.5 s、H.264/yuv420p；
+- 两张 `_poster.png` 给出捕获后的代表帧；`explicit_ctd_capture.json` 保存事件选择、几何量、
+  编码信息和六项 QA。
+
+重建：
+
+```bash
+source tools/common.sh
+"${ANALYSIS_PY}" \
+  04-exp2-ctd/CDT-explicit-particles-line/analysis/make_ctd_capture_movies.py --preview
+"${ANALYSIS_PY}" \
+  04-exp2-ctd/CDT-explicit-particles-line/analysis/make_ctd_capture_movies.py
+```
+
+视频底部将过程分为 `before capture`、`capture`、`after capture`，同时显示 `bound segments
+1/2 → 2/2` 与两段中心距离。安全结论是：**同一显式粒子先 удерж住一段 DNA，随后第二个
+contour-separated segment 进入 attraction range，并形成持续的双段接触。**

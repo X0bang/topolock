@@ -948,3 +948,14 @@ contour-separated DNA segments（min/median/max=3/4/6），contact beads 为 8/2
 安全图注为“Representative explicit binder simultaneously contacting multiple
 contour-separated DNA segments.” 这是单条真实轨迹的机制可视化，不单独证明 attraction
 因果或估计群体频率；概率与压实结论仍来自正式报告的完整 replica 集合。
+
+按后续反馈又增加了同一捕获事件的局部版与总观版。particle `#1005` 在 step 4,131,000
+把第二个 contour-separated segment 纳入 `r<1.8σ`：第二段最近距离由窗口起点的 2.65σ
+降至 1.42σ，窗口终点仍为 1.16σ；两段中心距离从 7.33σ 降至 2.57σ。捕获前 50/50 帧
+不超过一个接触 segment，捕获后 95/100 帧为双段接触。
+
+[`explicit_ctd_capture_closeup.mp4`](video/explicit_ctd_capture_closeup.mp4) 只保留两个固定颜色
+的 DNA fragments 与中央粒子，突出“分开→进入作用球→共同 удерж住”；
+[`explicit_ctd_capture_overview.mp4`](video/explicit_ctd_capture_overview.mp4) 用同一 150 帧显示
+完整 ring 和全部显式 particles。两份视频均为 1920×1080、20 fps、7.5 s，严格正向播放，
+无插值、无人工坐标移动。
