@@ -33,6 +33,11 @@
         "post_min_segments": 2
       },
       "highlighted_segments": 2,
+      "tracked_core_rgb": [
+        0.93,
+        0.42,
+        0.12
+      ],
       "visual_bound_segment_min_median_max": [
         1,
         2.0,
@@ -51,11 +56,11 @@
         "real_forward_time_only": true,
         "whole_chain_in_every_frame": true,
         "fixed_camera_basis_and_span": true,
-        "orange_core_and_pale_orange_attraction_zone": true,
+        "tracked_core_and_pale_orange_attraction_zone": true,
         "no_filename_or_removed_contour_distance_annotations": true,
         "resolution_1920x1080_yuv420p": true
       },
-      "scientific_note": "Highlighted regions are contour-separated segments of one circular DNA chain. The orange core is one explicit particle; the pale-orange sphere is its r<1.8 sigma attraction zone.",
+      "scientific_note": "Highlighted regions are contour-separated segments of one circular DNA chain. The coloured core is one tracked explicit particle; the pale-orange sphere is its r<1.8 sigma attraction zone.",
       "per_frame_minimum_distance_sigma": [
         [
           1.1474064093423832,
@@ -664,10 +669,10 @@
       "particle_id": 1023,
       "particle_index_zero_based": 22,
       "event_step": 4185400,
-      "window_step_start": 4181400,
+      "window_step_start": 4176600,
       "window_step_stop": 4199800,
-      "n_source_frames": 93,
-      "fps": 20,
+      "n_source_frames": 117,
+      "fps": 12,
       "contact_cutoff_sigma": 1.8,
       "fixed_contour_anchor_beads_zero_based": [
         421,
@@ -694,6 +699,11 @@
         "post_min_segments": 3
       },
       "highlighted_segments": 5,
+      "tracked_core_rgb": [
+        0.84,
+        0.08,
+        0.1
+      ],
       "visual_bound_segment_min_median_max": [
         1,
         3.0,
@@ -705,19 +715,187 @@
         "width": 1920,
         "height": 1080,
         "pix_fmt": "yuv420p",
-        "r_frame_rate": "20/1",
-        "nb_read_frames": "93"
+        "r_frame_rate": "12/1",
+        "nb_read_frames": "117"
       },
       "qa": {
         "real_forward_time_only": true,
         "whole_chain_in_every_frame": true,
         "fixed_camera_basis_and_span": true,
-        "orange_core_and_pale_orange_attraction_zone": true,
+        "tracked_core_and_pale_orange_attraction_zone": true,
         "no_filename_or_removed_contour_distance_annotations": true,
         "resolution_1920x1080_yuv420p": true
       },
-      "scientific_note": "Highlighted regions are contour-separated segments of one circular DNA chain. The orange core is one explicit particle; the pale-orange sphere is its r<1.8 sigma attraction zone.",
+      "scientific_note": "Highlighted regions are contour-separated segments of one circular DNA chain. The coloured core is one tracked explicit particle; the pale-orange sphere is its r<1.8 sigma attraction zone.",
       "per_frame_minimum_distance_sigma": [
+        [
+          3.089158307241654,
+          1.9092518497111077,
+          3.3424410072462747,
+          1.1531180907873846,
+          4.171502829724646
+        ],
+        [
+          4.568926119589144,
+          2.5147291248561627,
+          4.193174895474239,
+          1.200938833653416,
+          5.572559744506971
+        ],
+        [
+          4.0085684096070935,
+          4.231996138998703,
+          4.896335810701292,
+          1.140683752819314,
+          5.803382218878892
+        ],
+        [
+          4.812751992903844,
+          4.839389326289083,
+          5.09071415358157,
+          1.0172865830202433,
+          6.548592415779107
+        ],
+        [
+          3.2500973560958664,
+          3.853420959628012,
+          4.235768199115964,
+          1.1138982026850288,
+          3.779460288453953
+        ],
+        [
+          5.2969966327815845,
+          5.018777590251973,
+          5.628629037803012,
+          1.1108131867572788,
+          5.750472725002659
+        ],
+        [
+          5.037037205222963,
+          5.228318712728226,
+          5.934761273690823,
+          1.0794438918854996,
+          6.7947359814050285
+        ],
+        [
+          5.49410429349499,
+          5.881383543641409,
+          6.803877369578982,
+          1.1021535273839904,
+          8.446830351658544
+        ],
+        [
+          8.161751330223192,
+          7.186418417160516,
+          8.74128797060249,
+          1.1262541757968942,
+          10.242771798951686
+        ],
+        [
+          8.592049326703128,
+          7.631581609019463,
+          9.289485607410164,
+          1.1623620669998203,
+          10.49633109011427
+        ],
+        [
+          7.909887783408953,
+          6.20274071794083,
+          7.55543044990167,
+          1.1364720363035357,
+          8.744946944150183
+        ],
+        [
+          9.217216556478927,
+          6.862059036094129,
+          7.884891193827601,
+          1.2694889609603186,
+          9.473905368425216
+        ],
+        [
+          10.454664177743137,
+          9.336953238428572,
+          9.629421996568793,
+          1.1694188565694599,
+          11.493940889829835
+        ],
+        [
+          12.012151446852668,
+          10.628681096561523,
+          11.051743400848594,
+          1.1135460964863906,
+          13.029990275798376
+        ],
+        [
+          11.477911305334278,
+          10.55987696067053,
+          11.230583572388424,
+          1.17249582638916,
+          12.444067211149273
+        ],
+        [
+          10.325724675634124,
+          8.69059457352852,
+          9.187219345536473,
+          1.1406872914607482,
+          10.352861426311062
+        ],
+        [
+          9.8564957684615,
+          8.629755922748991,
+          9.216382548055408,
+          1.0952372722382873,
+          9.870841645173952
+        ],
+        [
+          8.360954254449652,
+          7.37505591934704,
+          8.276813344035249,
+          1.0752268861965788,
+          8.713169266829139
+        ],
+        [
+          9.614997657810443,
+          8.659538667111581,
+          9.525773081178272,
+          1.2486097630565578,
+          10.539916739998503
+        ],
+        [
+          8.785080074797218,
+          6.5291059177271995,
+          8.168108397174903,
+          1.1691598389441722,
+          9.724839861082547
+        ],
+        [
+          6.436808274991635,
+          4.713779014633662,
+          6.1694595666882215,
+          1.1879475388247582,
+          7.861791520467087
+        ],
+        [
+          7.444435762406706,
+          5.22333648524579,
+          6.345314757842976,
+          1.0932701182233253,
+          8.478848099459022
+        ],
+        [
+          7.279470711701582,
+          5.907434749406887,
+          6.79636650048392,
+          1.6301207938064064,
+          8.704326919555578
+        ],
+        [
+          5.374866423689025,
+          4.037494027747862,
+          5.425564396309344,
+          1.1527598998755122,
+          6.561681954140985
+        ],
         [
           6.156771116526874,
           4.30525503142377,

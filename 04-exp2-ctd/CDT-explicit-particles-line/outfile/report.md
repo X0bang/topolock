@@ -57,16 +57,18 @@ protein 之间出现陡升。这与 BIA 的定性预期一致。`topo-off` 对�
 `analysis/make_ctd_capture_movies.py` 在全部 particle/window 上自动筛选真实 transition，最终
 只交付完整 ring 的固定总观，不保留特写。`explicit_ctd_capture_overview.mp4` 选中 particle
 #1005：捕获前 50/50 帧仅 1 个 segment，捕获后 95/100 帧 ≥2 个 segments。新增的
-`explicit_ctd_multisegment_overview.mp4` 选中 particle #1023：捕获前 20/20 帧仅 1 个
+`explicit_ctd_multisegment_overview.mp4` 选中 particle #1023：捕获前 44/44 帧仅 1 个
 segment，捕获后 69/73 帧 ≥3 个，post median=4、max=5；整条 dense trajectory 的单粒子
 瞬时最大值为 9。
 
-两支视频都显示完整 1000-bead ring；橙色实心球为 CTD core，淡橙色透明球为 `r<1.8σ`
-attraction zone，彩色粗线是同一 ring 上固定的 contour-separated regions，其余全部显式
+两支视频都显示完整 1000-bead ring；双段版用橙色、multi-segment 版用红色实心球标出
+tracked CTD core，淡橙色透明球为 `r<1.8σ` attraction zone。彩色粗线是同一 ring 上固定的
+contour-separated regions，其余全部显式
 CTD-like particles 用较小的浅橙色实心球显示。覆盖文字保留 tracked CTD、attraction zone、
 other particles 图例以及 phase、timestep、bound segments；删除标题/文件名、segment
 separation 和两条 contour/contact 解释句。右下角保留 `10σ` scale bar。成品分别为
-150 帧/7.50 s 与 93 帧/4.65 s，均为 1920×1080、20 fps、
+150 帧/7.50 s 与 117 帧/9.75 s；多段版 tracked CTD core 为红色、状态栏直接显示
+`bound segments N`。两者均为 1920×1080、
 H.264/yuv420p，完整解码和逐帧 QA 均通过。生成脚本、manifest 与重建命令见步骤根
 `outfile/video/README.md`。
 

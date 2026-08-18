@@ -37,7 +37,7 @@ def _configure() -> None:
     cmd.set("ray_trace_mode", 0)
     cmd.set("ray_opaque_background", 1)
     cmd.set_color("dna_context", [0.68, 0.71, 0.73])
-    cmd.set_color("ctd_orange", [0.93, 0.42, 0.12])
+    cmd.set_color("ctd_tracked", [0.93, 0.42, 0.12])
     cmd.set_color("ctd_shell", [1.00, 0.80, 0.60])
     cmd.set_color("other_protein", [0.95, 0.61, 0.31])
     for chain, rgb in SEGMENT_COLOURS.items():
@@ -80,7 +80,7 @@ def _style(frame: dict) -> None:
     # keeps both visual layers readable in a whole-chain view.
     cmd.alter("system and resn CTD", "vdw=1.00")
     cmd.rebuild("system and resn CTD")
-    cmd.color("ctd_orange", "system and resn CTD")
+    cmd.color("ctd_tracked", "system and resn CTD")
     cmd.pseudoatom("shell", pos=frame["ctd_xyz"], vdw=1.8)
     cmd.show("spheres", "shell")
     cmd.color("ctd_shell", "shell")
@@ -106,6 +106,7 @@ def main(job_path: Path) -> None:
     for count, frame in enumerate(job["frames"], start=1):
         cmd.delete("all")
         _configure()
+        cmd.set_color("ctd_tracked", job["tracked_rgb"])
         _style(frame)
         cmd.set_view(view)
         cmd.ray(int(job["width"]), int(job["height"]))

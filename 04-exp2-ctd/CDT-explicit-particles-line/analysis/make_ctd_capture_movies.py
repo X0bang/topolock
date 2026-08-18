@@ -42,7 +42,6 @@ from topolock import datafile as df  # noqa: E402
 
 CONTACT_CUTOFF = 1.8
 SEGMENT_HALF_WIDTH = 12
-FPS = 20
 WIDTH = 1920
 HEIGHT = 1080
 CHAIN_LETTERS = "ABCDEF"
@@ -56,11 +55,15 @@ class EventSpec:
     pre_max_segments: int
     post_min_segments: int
     n_highlight_segments: int
+    fps: int
+    tracked_rgb: tuple[float, float, float]
 
 
 EVENTS = (
-    EventSpec("explicit_ctd_capture_overview", 50, 100, 1, 2, 2),
-    EventSpec("explicit_ctd_multisegment_overview", 20, 73, 1, 3, 5),
+    EventSpec("explicit_ctd_capture_overview", 50, 100, 1, 2, 2,
+              20, (0.93, 0.42, 0.12)),
+    EventSpec("explicit_ctd_multisegment_overview", 44, 73, 1, 3, 5,
+              12, (0.84, 0.08, 0.10)),
 )
 
 
@@ -194,8 +197,10 @@ def _annotate(path: Path, *, frame: dict, event_spec: EventSpec,
     draw.rounded_rectangle((38, 34, 590, 183), radius=14,
                            fill=(255, 255, 255, 228),
                            outline=(214, 219, 223, 255), width=2)
-    draw.ellipse((62, 55, 94, 87), fill=(237, 107, 31, 255),
-                 outline=(184, 75, 13, 255), width=2)
+    tracked_fill = tuple(round(255 * value) for value in event_spec.tracked_rgb) + (255,)
+    tracked_outline = tuple(round(0.72 * value) for value in tracked_fill[:3]) + (255,)
+    draw.ellipse((62, 55, 94, 87), fill=tracked_fill,
+                 outline=tracked_outline, width=2)
     draw.text((112, 56), "tracked explicit CTD", font=_font(22, bold=True), fill=dark)
     draw.ellipse((62, 101, 94, 133), fill=(255, 205, 151, 86),
                  outline=(231, 158, 79, 255), width=3)
@@ -205,7 +210,7 @@ def _annotate(path: Path, *, frame: dict, event_spec: EventSpec,
     draw.text((112, 143), "other explicit CTD particles", font=_font(22), fill=dark)
 
     status = (f"{frame['phase']}   |   step {frame['step']:,}   |   "
-              f"bound segments {frame['n_bound']}/{event_spec.n_highlight_segments}")
+              f"bound segments {frame['n_bound']}")
     draw.rounded_rectangle((42, HEIGHT - 88, 880, HEIGHT - 34), radius=11,
                            fill=(255, 255, 255, 220),
                            outline=(214, 219, 223, 245), width=2)
@@ -311,7 +316,8 @@ def _render_event(*, run_dir: Path, dna_all, mapped: np.ndarray, n_segments: np.
         for j, index in enumerate(chosen):
             record = dict(records[index])
             record["png"] = str(event_work / f"preview_{j}.png")
-            job = {"frames": [record], "width": 960, "height": 540}
+            job = {"frames": [record], "width": 960, "height": 540,
+                   "tracked_rgb": event_spec.tracked_rgb}
             job_path = event_work / f"preview_{j}.json"
             job_path.write_text(json.dumps(job, indent=2) + "\n")
             _run_renderer(job_path)
@@ -324,7 +330,8 @@ def _render_event(*, run_dir: Path, dna_all, mapped: np.ndarray, n_segments: np.
             "selection": selection,
         }
 
-    job = {"frames": records, "width": WIDTH, "height": HEIGHT}
+    job = {"frames": records, "width": WIDTH, "height": HEIGHT,
+           "tracked_rgb": event_spec.tracked_rgb}
     job_path = event_work / "render.json"
     job_path.write_text(json.dumps(job, indent=2) + "\n")
     _run_renderer(job_path)
@@ -333,7 +340,7 @@ def _render_event(*, run_dir: Path, dna_all, mapped: np.ndarray, n_segments: np.
                   x_half=x_half)
 
     mp4 = out_dir / f"{event_spec.stem}.mp4"
-    encoding = _encode(frame_dir, mp4, FPS)
+    encoding = _encode(frame_dir, mp4, event_spec.fps)
     poster_index = min(len(records) - 1, event_spec.pre_frames + 20)
     poster = out_dir / f"{event_spec.stem}_poster.png"
     shutil.copy2(Path(records[poster_index]["png"]), poster)
@@ -347,12 +354,13 @@ def _render_event(*, run_dir: Path, dna_all, mapped: np.ndarray, n_segments: np.
         "window_step_start": int(steps[0]),
         "window_step_stop": int(steps[-1]),
         "n_source_frames": len(steps),
-        "fps": FPS,
+        "fps": event_spec.fps,
         "contact_cutoff_sigma": CONTACT_CUTOFF,
         "fixed_contour_anchor_beads_zero_based": anchors,
         "fixed_contour_half_width_beads": SEGMENT_HALF_WIDTH,
         "selection": selection,
         "highlighted_segments": len(anchors),
+        "tracked_core_rgb": event_spec.tracked_rgb,
         "visual_bound_segment_min_median_max": [
             int(np.min(bound_history)), float(np.median(bound_history)),
             int(np.max(bound_history))
@@ -366,7 +374,7 @@ def _render_event(*, run_dir: Path, dna_all, mapped: np.ndarray, n_segments: np.
             "real_forward_time_only": bool(np.all(np.diff(steps) > 0)),
             "whole_chain_in_every_frame": True,
             "fixed_camera_basis_and_span": True,
-            "orange_core_and_pale_orange_attraction_zone": True,
+            "tracked_core_and_pale_orange_attraction_zone": True,
             "no_filename_or_removed_contour_distance_annotations": True,
             "resolution_1920x1080_yuv420p": (
                 int(encoding["width"]) == WIDTH
@@ -376,7 +384,7 @@ def _render_event(*, run_dir: Path, dna_all, mapped: np.ndarray, n_segments: np.
         },
         "scientific_note": (
             "Highlighted regions are contour-separated segments of one circular "
-            "DNA chain. The orange core is one explicit particle; the pale-orange "
+            "DNA chain. The coloured core is one tracked explicit particle; the pale-orange "
             "sphere is its r<1.8 sigma attraction zone."
         ),
         "per_frame_minimum_distance_sigma": minimum_history,
@@ -384,7 +392,8 @@ def _render_event(*, run_dir: Path, dna_all, mapped: np.ndarray, n_segments: np.
     return [mp4, poster], manifest
 
 
-def make_movies(run_dir: Path, out_dir: Path, *, preview: bool) -> tuple[Path, ...]:
+def make_movies(run_dir: Path, out_dir: Path, *, preview: bool,
+                event_name: str = "all") -> tuple[Path, ...]:
     dna_all = df.read_run_trajectory(run_dir)
     prot_all = base._read_protein_trajectory(run_dir)
     if not np.array_equal(dna_all.steps, prot_all.steps):
@@ -401,7 +410,15 @@ def make_movies(run_dir: Path, out_dir: Path, *, preview: bool) -> tuple[Path, .
         shutil.rmtree(work)
     outputs: list[Path] = []
     manifests = {}
-    for event_spec in EVENTS:
+    selected = EVENTS if event_name == "all" else tuple(
+        event for event in EVENTS
+        if (event_name == "capture" and event.stem == "explicit_ctd_capture_overview")
+        or (event_name == "multisegment"
+            and event.stem == "explicit_ctd_multisegment_overview")
+    )
+    if not selected:
+        raise ValueError(f"unknown event selection: {event_name}")
+    for event_spec in selected:
         event_outputs, event_manifest = _render_event(
             run_dir=run_dir, dna_all=dna_all, mapped=mapped, n_segments=n_segments,
             n_contacts=n_contacts, contact_sets=contact_sets,
@@ -414,10 +431,13 @@ def make_movies(run_dir: Path, out_dir: Path, *, preview: bool) -> tuple[Path, .
     if preview:
         return tuple(outputs)
     manifest_path = out_dir / "explicit_ctd_capture.json"
-    manifest_path.write_text(json.dumps({
-        "source_dump_every_steps": int(np.median(np.diff(dna_all.steps))),
-        "events": manifests,
-    }, indent=2) + "\n")
+    if event_name != "all" and manifest_path.is_file():
+        root_manifest = json.loads(manifest_path.read_text())
+        root_manifest.setdefault("events", {}).update(manifests)
+    else:
+        root_manifest = {"events": manifests}
+    root_manifest["source_dump_every_steps"] = int(np.median(np.diff(dna_all.steps)))
+    manifest_path.write_text(json.dumps(root_manifest, indent=2) + "\n")
     outputs.append(manifest_path)
     return tuple(outputs)
 
@@ -427,12 +447,15 @@ def main() -> None:
     ap.add_argument("--batch", default="V-movie")
     ap.add_argument("--tag", default="M30_eps3.5_rep02_dense")
     ap.add_argument("--preview", action="store_true")
+    ap.add_argument("--event", choices=("all", "capture", "multisegment"),
+                    default="all")
     ap.add_argument("--out-dir", type=Path, default=STAGE_DIR / "outfile" / "video")
     args = ap.parse_args()
     run_dir = LINE_DIR / "outfile" / args.batch / args.tag
     if not run_dir.is_dir():
         raise FileNotFoundError(run_dir)
-    outputs = make_movies(run_dir, args.out_dir, preview=args.preview)
+    outputs = make_movies(run_dir, args.out_dir, preview=args.preview,
+                          event_name=args.event)
     for output in outputs:
         print(output)
 

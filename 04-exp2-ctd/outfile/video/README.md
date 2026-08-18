@@ -6,12 +6,12 @@ particle、不逐帧旋转或缩放。
 
 ## 画面编码
 
-- 橙色实心球：被跟踪的显式 CTD-like particle core；
+- 被跟踪的显式 CTD-like particle core：双段版为橙色，多段版为醒目的红色；
 - 淡橙色半透明球：该 particle 的真实 attraction zone，半径 `r_c=1.8σ`；
 - 蓝、绿、紫、青、粉色粗线：固定 contour identities；
 - 淡灰细线：完整 DNA ring 的其余部分；
 - 浅橙色实心球：其他全部显式 CTD-like particles；它们略缩小以免遮住 DNA，只有被跟踪的
-  深橙色 particle 显示淡橙色 attraction zone；
+  particle 显示淡橙色 attraction zone；
 - 彩色放大 beads：该帧真实满足 `r<1.8σ` 的接触 beads；
 - 左上角保留 tracked CTD、attraction zone 与其他显式 CTD particles 的简洁图例；
 - 左下角保留 `before/capture/after`、timestep、`bound segments`，右下角为真实 `10σ`
@@ -39,7 +39,7 @@ particle。为此
 | 文件 | particle | 时间窗 | 捕获前 | 捕获后 | 视频 |
 |---|---:|---:|---:|---:|---:|
 | `explicit_ctd_capture_overview.mp4` | #1005 | 4,121,000–4,150,800 | 50/50 帧仅 1 段 | 95/100 帧 ≥2 段 | 150 帧，7.50 s |
-| `explicit_ctd_multisegment_overview.mp4` | #1023 | 4,181,400–4,199,800 | 20/20 帧仅 1 段 | 69/73 帧 ≥3 段；median=4，max=5 | 93 帧，4.65 s |
+| `explicit_ctd_multisegment_overview.mp4` | #1023 | 4,176,600–4,199,800 | 44/44 帧仅 1 段 | 69/73 帧 ≥3 段；median=4，max=5 | 117 帧，9.75 s |
 
 第二支直接回答“同一 CTD 能否吸引三段以上”：**能**。在这段真实 trajectory 中，同一
 particle 从单段接触转为同时接触 3–5 个 contour-separated segments。放宽到整条 dense
@@ -55,13 +55,15 @@ trajectory，单粒子瞬时 segment count 的全局最大值为 9。由于当�
 ```bash
 source tools/common.sh
 
-# 只检查六个关键预览帧
+# 只检查 multi-segment 视频的三个关键预览帧
 "${ANALYSIS_PY}" \
-  04-exp2-ctd/CDT-explicit-particles-line/analysis/make_ctd_capture_movies.py --preview
+  04-exp2-ctd/CDT-explicit-particles-line/analysis/make_ctd_capture_movies.py \
+  --event multisegment --preview
 
 # 生成两支 1920x1080 正式视频、poster 与 manifest
 "${ANALYSIS_PY}" \
-  04-exp2-ctd/CDT-explicit-particles-line/analysis/make_ctd_capture_movies.py
+  04-exp2-ctd/CDT-explicit-particles-line/analysis/make_ctd_capture_movies.py \
+  --event multisegment
 ```
 
 PyMOL headless 入口是
@@ -70,9 +72,10 @@ wrapper 会隔离 conda 的 `PYTHONHOME/PYTHONPATH`，调用系统 PyMOL，无�
 
 ## QA 与科学表述边界
 
-两支成品均为 H.264、1920×1080、20 fps、`yuv420p`；`ffprobe` 分别读回 150 和 93 帧，
+两支成品均为 H.264、1920×1080、`yuv420p`；双段版为 20 fps/150 帧，多段版为
+12 fps/117 帧；`ffprobe` 均逐帧读回，
 并已用 `ffmpeg -f null` 完整解码。逐帧 QA 确认：时间严格递增、每帧包含完整 DNA、camera
-basis/span 固定、橙色 core 与淡橙色 attraction zone 分层，并且四项指定文字均未出现。
+basis/span 固定、tracked core 与淡橙色 attraction zone 分层，并且四项指定文字均未出现。
 
 安全图注为：**Representative explicit particle capturing multiple contour-separated regions of
 one circular DNA chain.** 这两支视频展示模型中真实发生的接触形成，不单独估计 attraction

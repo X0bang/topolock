@@ -940,18 +940,20 @@ dump cadence 改为 200；坐标、速度、atom types、topo segment、RNG stat
   step 4,121,000–4,150,800；捕获前 50/50 帧仅接触 1 个 segment，捕获后 95/100 帧接触
   ≥2 个 segments；150 帧、7.50 s。
 - [`explicit_ctd_multisegment_overview.mp4`](video/explicit_ctd_multisegment_overview.mp4)：
-  particle #1023，step 4,181,400–4,199,800；捕获前 20/20 帧仅接触 1 个 segment，捕获后
-  69/73 帧接触 ≥3 个 segments，post median=4、max=5；93 帧、4.65 s。
+  particle #1023，step 4,176,600–4,199,800；捕获前 44/44 帧仅接触 1 个 segment，捕获后
+  69/73 帧接触 ≥3 个 segments，post median=4、max=5；117 帧以 12 fps 播放，共 9.75 s。
 
 因此“同一 CTD 是否会吸引三段以上”的答案是肯定的；这里的“段”均为同一条 ring 上
 contour-separated regions，不是独立 DNA molecules。整条 dense trajectory 的单粒子瞬时
 segment count 最大为 9，这也反映当前 isotropic binder 没有严格 valence cap。
 
-画面用橙色实心球表示 CTD core、淡橙色透明球表示 `r<1.8σ` attraction zone；彩色粗线是
+双段版用橙色、multi-segment 版用红色实心球表示 tracked CTD core；淡橙色透明球表示
+`r<1.8σ` attraction zone。彩色粗线是
 固定 contour identities，淡灰细线是完整 ring，其他全部显式 CTD-like particles 以较小的
 浅橙色实心球显示。保留 tracked CTD、attraction zone、other particles 图例以及底部的
 phase、timestep、bound segments；只删除标题/文件名、`segment separation`、
 “two contour-separated DNA segments”和“enlarged beads are inside the attraction range”。
-右下角为真实 `10σ` scale bar。两支视频均为 1920×1080、
-20 fps、H.264/yuv420p，逐帧正向播放，无插值或人工移动坐标；`ffprobe` 帧数与完整解码
+右下角为真实 `10σ` scale bar。多段版把 tracked CTD core 改成红色，并把状态栏简化为
+`bound segments N`；其他 particles 仍是浅橙色。两支视频均为 1920×1080、
+H.264/yuv420p，逐帧正向播放，无插值或人工移动坐标；`ffprobe` 帧数与完整解码
 均通过。详细事件、重建命令和 QA 见 [`video/README.md`](video/README.md)。
