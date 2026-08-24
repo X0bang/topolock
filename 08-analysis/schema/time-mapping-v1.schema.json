@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:integration:time-mapping:v1",
+  "title": "TopoLock physical simulation-block time mapping v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "provenance_ref", "status", "evaluated", "passed", "time_basis", "calibration_method", "derivation", "standard_error_seconds_per_block"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:integration:time-mapping:v1"},
+    "provenance_ref": {"type": "string", "minLength": 1},
+    "status": {"const": "calibrated"}, "evaluated": {"const": true}, "passed": {"const": true},
+    "time_basis": {"$ref": "urn:topolock:integration:feature:v1#/$defs/timeBasis"},
+    "calibration_method": {"type": "string", "minLength": 1},
+    "derivation": {"type": "object", "additionalProperties": false, "required": ["kind", "timestep_seconds", "steps_per_block"], "properties": {"kind": {"const": "integrator_product"}, "timestep_seconds": {"type": "number", "exclusiveMinimum": 0}, "steps_per_block": {"type": "integer", "minimum": 1}}},
+    "standard_error_seconds_per_block": {"type": "number", "minimum": 0}
+  }
+}

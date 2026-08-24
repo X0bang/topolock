@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:integration:provenance:v1",
+  "title": "TopoLock integration provenance v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "provenance_id", "run_id", "data_class", "source_stage", "config_sha256", "source_tree_sha256", "schema_versions", "artifacts", "artifact_roles", "software", "seeds", "lineage"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:integration:provenance:v1"},
+    "provenance_id": {"type": "string", "minLength": 1}, "run_id": {"type": "string", "minLength": 1},
+    "data_class": {"enum": ["synthetic", "real", "reference"]}, "source_stage": {"type": "string", "minLength": 1},
+    "config_sha256": {"$ref": "#/$defs/digest"}, "source_tree_sha256": {"$ref": "#/$defs/digest"},
+    "schema_versions": {"type": "object", "required": ["feature", "hazard_model", "passage_event", "provenance", "topology_state", "closure_gate", "stage10_admission", "event_timing", "closure_evidence", "time_mapping"], "additionalProperties": false, "properties": {"feature": {"const": 1}, "hazard_model": {"const": 1}, "passage_event": {"const": 1}, "provenance": {"const": 1}, "topology_state": {"const": 1}, "closure_gate": {"const": 1}, "stage10_admission": {"const": 1}, "event_timing": {"const": 1}, "closure_evidence": {"const": 1}, "time_mapping": {"const": 1}}},
+    "artifacts": {"type": "object", "minProperties": 1, "propertyNames": {"pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?/).+$"}, "additionalProperties": {"$ref": "#/$defs/artifact"}},
+    "artifact_roles": {"type": "object", "required": ["canonical_config", "source_manifest"], "additionalProperties": {"type": "string", "minLength": 1}},
+    "software": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string", "minLength": 1}},
+    "seeds": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "integer", "minimum": 0}},
+    "lineage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["segment_id", "parent_segment_id", "resume_mode", "parent_checkpoint_sha256", "parent_rng_state_sha256", "terminal_checkpoint_sha256", "terminal_rng_state_sha256"],
+      "properties": {"segment_id": {"type": "string", "minLength": 1}, "parent_segment_id": {"type": ["string", "null"]}, "resume_mode": {"enum": ["fresh", "exact_resume", "portable_restart"]}, "parent_checkpoint_sha256": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]}, "parent_rng_state_sha256": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]}, "terminal_checkpoint_sha256": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]}, "terminal_rng_state_sha256": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]}}
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"lineage": {"properties": {"resume_mode": {"const": "fresh"}}}}},
+      "then": {"properties": {"lineage": {"properties": {"parent_segment_id": {"type": "null"}, "parent_checkpoint_sha256": {"type": "null"}, "parent_rng_state_sha256": {"type": "null"}}}}},
+      "else": {"properties": {"lineage": {"properties": {"parent_segment_id": {"type": "string", "minLength": 1}, "parent_checkpoint_sha256": {"$ref": "#/$defs/digest"}, "parent_rng_state_sha256": {"$ref": "#/$defs/digest"}}}}}
+    }
+  ],
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "artifact": {"type": "object", "additionalProperties": false, "required": ["sha256", "bytes"], "properties": {"sha256": {"$ref": "#/$defs/digest"}, "bytes": {"type": "integer", "minimum": 0}}}
+  }
+}

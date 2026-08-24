@@ -1,0 +1,61 @@
+schema_version: 2
+condition:
+  condition_id: E2
+  motor_activity: two_sided
+  bridge_present: true
+polymer:
+  dna_length_bp: 48500
+  bp_per_bead: 20
+  bond_length_nm: 6.8
+  persistence_length_nm: 50.0
+  excluded_diameter_nm: 7.3
+  maximum_bond_extension_nm: 0.3
+  bond_stiffness_kj_per_mol_nm2: 2000.0
+  excluded_epsilon_kj_per_mol: 4.0
+  particle_mass_dalton: 100.0
+  endpoint_guard_beads: 2
+dynamics:
+  temperature_kelvin: 300.0
+  timestep_femtoseconds: 1.0
+  collision_rate_per_picosecond: 1.0
+  md_steps_per_block: 100
+  blocks_per_motor_update: 2
+  total_blocks: 40
+  save_every_blocks: 2
+  crossing_check_every_blocks: 1
+motor:
+  enabled: true
+  mode: two_sided
+  initial_left_bead: 1200
+  initial_right_bead: 1225
+  step_size_bp: 100
+  max_updates: 20
+  unbind_after_updates: 16
+slip_link:
+  enabled: true
+  equilibrium_length_nm: 7.0
+  stiffness_kj_per_mol_nm2: 20.0
+  pre_equilibration_blocks: 10
+  capture_radius_nm: 14.0
+  activation_ramp_blocks: 10
+geometry:
+  geometry_id: G00
+  endpoint_separation_nm: 1000.0
+  endpoint_tether_k_kj_per_mol_nm2: 20.0
+  plane_enabled: false
+  plane_z_nm: null
+  plane_k_kj_per_mol_nm2: 0.0
+  body_force_pn: [0.0, 0.0, 0.0]
+  endpoint_constant_force_pn: 0.0
+platform:
+  name: cuda
+  precision: mixed
+  device_index: 0
+seeds:
+  initialization_seed: 3101
+  integrator_seed: 3102
+  motor_seed: 3103
+output:
+  run_name: coupled_pilot_rep00
+  directory: 04-coupled-pilot/outfile
+  checkpoint_every_blocks: 10

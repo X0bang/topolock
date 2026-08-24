@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "topolock-condensin-ii"
+version = "0.1.0"
+description = "Open-chain DNA and human condensin II loop-extrusion prototype"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "h5py>=3.12",
+  "numpy>=2,<3",
+  "PyYAML>=6",
+  "scipy>=1.15",
+]
+
+[project.scripts]
+condensin-ii = "condensin_ii.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+markers = [
+  "integration: tests that create an OpenMM Context",
+  "cuda: tests that require an NVIDIA CUDA device",
+]
+
+[tool.coverage.run]
+source = ["condensin_ii"]
+
+[tool.black]
+line-length = 100
+
+[tool.isort]
+profile = "black"
+line_length = 100

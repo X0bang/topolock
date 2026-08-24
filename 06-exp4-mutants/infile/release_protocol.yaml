@@ -1,0 +1,62 @@
+schema_version: 1
+protocol_id: matched_protein_removal_v1
+source_force_id: f007
+matched_parent_contract:
+  required_fields:
+    - pre_release_state_id
+    - checkpoint_sha256
+    - fork_time
+    - coordinate_sha256
+    - motor_state_sha256
+    - ctd_state_sha256
+    - passage_state_sha256
+    - topology_state_sha256
+    - rng_state_sha256
+    - topology_status
+  require_identical_across_branches: true
+branches:
+  - branch_id: retain_all
+    motor_action: retain
+    passive_clamp_action: retain
+    passage_action: retain
+    ctd_action: retain
+  - branch_id: motor_off
+    motor_action: force_frozen_zero_speed
+    passive_clamp_action: retain
+    passage_action: retain
+    ctd_action: retain
+  - branch_id: passage_off
+    motor_action: retain
+    passive_clamp_action: retain
+    passage_action: force_off
+    ctd_action: retain
+  - branch_id: ctd_binding_off
+    motor_action: retain
+    passive_clamp_action: retain
+    passage_action: retain
+    ctd_action: disable_new_binding
+  - branch_id: ctd_remove
+    motor_action: retain
+    passive_clamp_action: retain
+    passage_action: retain
+    ctd_action: remove_all
+  - branch_id: fully_inactivated
+    motor_action: force_frozen_zero_speed
+    passive_clamp_action: retain
+    passage_action: force_off
+    ctd_action: disable_new_binding
+  - branch_id: protease_like
+    motor_action: remove
+    passive_clamp_action: remove
+    passage_action: force_off
+    ctd_action: remove_all
+readouts:
+  geometry:
+    - R_g
+    - extension
+    - ctd_contacts
+    - relaxation_time
+  topology:
+    - topology_persistence
+    - durable_endpoint
+    - closure_disagreement

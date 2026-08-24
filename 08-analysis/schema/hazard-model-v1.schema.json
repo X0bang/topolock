@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:integration:hazard-model:v1",
+  "title": "TopoLock local passage hazard model v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "model_id", "data_class", "fit_role", "intercept_log_rate", "coefficients", "parameter_covariance", "domain", "time_basis", "feature_contract", "model_provenance_ref", "calibration_provenance_ref"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:integration:hazard-model:v1"},
+    "model_id": {"type": "string", "minLength": 1},
+    "data_class": {"enum": ["synthetic", "real"]},
+    "fit_role": {"enum": ["synthetic_fixture", "calibration"]},
+    "intercept_log_rate": {"type": "number"},
+    "coefficients": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "number"}},
+    "parameter_covariance": {"type": "object", "minProperties": 2, "additionalProperties": {"type": "object", "minProperties": 2, "additionalProperties": {"type": "number"}}},
+    "domain": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}},
+    "time_basis": {"$ref": "urn:topolock:integration:feature:v1#/$defs/timeBasis"},
+    "feature_contract": {
+      "type": "object", "additionalProperties": false,
+      "required": ["extractor_id", "extractor_version", "allowed_ctd_modes", "observable_definition_sha256", "units_sha256"],
+      "properties": {
+        "extractor_id": {"type": "string", "minLength": 1},
+        "extractor_version": {"type": "integer", "minimum": 1},
+        "allowed_ctd_modes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["off", "implicit_spring", "explicit_particles"]}},
+        "observable_definition_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "units_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "model_provenance_ref": {"type": "string", "minLength": 1},
+    "calibration_provenance_ref": {"type": "string", "minLength": 1}
+  },
+  "description": "Semantic validation rejects motor speed, P_create/P_remove/B_topo and topology predictors."
+}

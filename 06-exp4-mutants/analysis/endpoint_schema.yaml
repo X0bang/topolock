@@ -1,0 +1,87 @@
+schema_version: 1
+record_kind: mutant_endpoint
+required_identity:
+  - job_kind
+  - run_key
+  - condition_id
+  - replica_id
+  - force_id
+  - branch_id
+  - parent_state_key
+  - upstream_model_version
+geometry:
+  required_fields:
+    - status
+    - reason_code
+    - R_g
+    - extension
+    - loop_size
+    - N_c
+    - ctd_contacts
+    - relaxation_time
+passage:
+  required_fields:
+    - status
+    - reason_code
+    - passage_count
+    - event_stream_ref
+  unavailable_rule:
+    all_value_fields_must_be_null: true
+topology:
+  required_fields:
+    - status
+    - reason_code
+    - global_topology_trajectory
+    - durable_endpoint
+    - persistence
+    - closure_audit
+  unavailable_rule:
+    status: unavailable
+    all_value_fields_must_be_null: true
+  available_schema:
+    trajectory_item:
+      - frame
+      - state
+    persistence:
+      - definition
+      - observed_frames
+      - persists_through_window
+    closure_audit:
+      methods:
+        - direct_bridging
+        - stochastic_infinity
+        - minimally_interfering
+      disagreement_type: boolean
+provenance:
+  required_fields:
+    - config_sha256
+    - plan_sha256
+    - source_tree_sha256
+    - contract_sha256_by_stage
+    - seed_map
+    - matched_parent_contract
+    - git_commit
+    - dirty_state
+  sha256_fields:
+    - config_sha256
+    - plan_sha256
+    - source_tree_sha256
+  stage_contract_hashes:
+    - stage10
+    - stage05
+    - stage08
+  missing_contract_value: null
+  available_block_requires_producer_hash: true
+  matched_parent_contract:
+    constant_force_value: null
+    matched_release_required_fields:
+      - pre_release_state_id
+      - checkpoint_sha256
+      - fork_time
+      - coordinate_sha256
+      - motor_state_sha256
+      - ctd_state_sha256
+      - passage_state_sha256
+      - topology_state_sha256
+      - rng_state_sha256
+      - topology_status

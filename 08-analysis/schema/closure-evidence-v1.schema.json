@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:integration:closure-evidence:v1",
+  "title": "TopoLock typed open-chain closure evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "evidence_type", "run_id", "config_sha256", "polymer_contract_sha256", "data_class", "chain_id"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:integration:closure-evidence:v1"},
+    "evidence_type": {"enum": ["closure_method", "cross_method_sensitivity", "topology_preserving_baseline", "explicit_passage_execution"]},
+    "run_id": {"type": "string", "minLength": 1},
+    "config_sha256": {"$ref": "#/$defs/digest"},
+    "polymer_contract_sha256": {"$ref": "#/$defs/digest"},
+    "data_class": {"enum": ["synthetic", "real"]},
+    "chain_id": {"type": "string", "minLength": 1},
+    "method": {"enum": ["direct_bridging", "stochastic_infinity", "minimally_interfering"]},
+    "implementation": {"type": "string", "minLength": 1},
+    "observations": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/observation"}},
+    "evaluated": {"type": "boolean"}, "passed": {"type": "boolean"},
+    "perturbations": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/perturbation"}},
+    "records": {"type": "array", "minItems": 1, "items": {"oneOf": [{"$ref": "#/$defs/baselineRecord"}, {"$ref": "#/$defs/executionRecord"}]}}
+  },
+  "allOf": [
+    {"if": {"properties": {"evidence_type": {"const": "closure_method"}}}, "then": {"required": ["method", "implementation", "observations"], "properties": {"evaluated": false, "passed": false, "perturbations": false, "records": false}}},
+    {"if": {"properties": {"evidence_type": {"const": "cross_method_sensitivity"}}}, "then": {"required": ["evaluated", "passed", "perturbations"], "properties": {"method": false, "implementation": false, "observations": false, "records": false}}},
+    {"if": {"properties": {"evidence_type": {"const": "topology_preserving_baseline"}}}, "then": {"required": ["records"], "properties": {"method": false, "implementation": false, "observations": false, "evaluated": false, "passed": false, "perturbations": false, "records": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/baselineRecord"}}}}},
+    {"if": {"properties": {"evidence_type": {"const": "explicit_passage_execution"}}}, "then": {"required": ["records"], "properties": {"method": false, "implementation": false, "observations": false, "evaluated": false, "passed": false, "perturbations": false, "records": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/executionRecord"}}}}}
+  ],
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "invariant": {"type": "object", "minProperties": 1},
+    "sample": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sample_id", "seed", "invariant", "ambiguous"],
+      "properties": {"sample_id": {"type": "string", "minLength": 1}, "seed": {"type": ["integer", "null"], "minimum": 0}, "invariant": {"$ref": "#/$defs/invariant"}, "ambiguous": {"type": "boolean"}}
+    },
+    "observation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["observation_id", "state_sha256", "samples"],
+      "properties": {"observation_id": {"type": "string", "minLength": 1}, "state_sha256": {"$ref": "#/$defs/digest"}, "samples": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/sample"}}}
+    },
+    "closureResults": {
+      "type": "object", "additionalProperties": false,
+      "required": ["direct_bridging", "stochastic_infinity", "minimally_interfering"],
+      "properties": {"direct_bridging": {"$ref": "#/$defs/invariant"}, "stochastic_infinity": {"$ref": "#/$defs/invariant"}, "minimally_interfering": {"$ref": "#/$defs/invariant"}}
+    },
+    "perturbation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["perturbation_id", "observation_id", "state_sha256", "baseline_invariant", "perturbed_invariant", "passed"],
+      "properties": {"perturbation_id": {"type": "string", "minLength": 1}, "observation_id": {"type": "string", "minLength": 1}, "state_sha256": {"$ref": "#/$defs/digest"}, "baseline_invariant": {"$ref": "#/$defs/invariant"}, "perturbed_invariant": {"$ref": "#/$defs/invariant"}, "passed": {"const": true}}
+    },
+    "baselineRecord": {
+      "type": "object", "additionalProperties": false,
+      "required": ["observation_id", "before_state_sha256", "after_state_sha256", "before_closure_results", "after_closure_results", "passage_executed"],
+      "properties": {"observation_id": {"type": "string", "minLength": 1}, "before_state_sha256": {"$ref": "#/$defs/digest"}, "after_state_sha256": {"$ref": "#/$defs/digest"}, "before_closure_results": {"$ref": "#/$defs/closureResults"}, "after_closure_results": {"$ref": "#/$defs/closureResults"}, "passage_executed": {"const": false}}
+    },
+    "executionRecord": {
+      "type": "object", "additionalProperties": false,
+      "required": ["operation_id", "event_artifact_sha256", "before_state_sha256", "after_state_sha256", "before_closure_results", "after_closure_results", "executed"],
+      "properties": {"operation_id": {"type": "string", "minLength": 1}, "event_artifact_sha256": {"$ref": "#/$defs/digest"}, "before_state_sha256": {"$ref": "#/$defs/digest"}, "after_state_sha256": {"$ref": "#/$defs/digest"}, "before_closure_results": {"$ref": "#/$defs/closureResults"}, "after_closure_results": {"$ref": "#/$defs/closureResults"}, "executed": {"const": true}}
+    }
+  }
+}

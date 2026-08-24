@@ -1,0 +1,6 @@
+{
+  "data_class": "synthetic",
+  "description": "Contract-only fixture; not a simulation or scientific calibration.",
+  "schema_version": 1,
+  "seed": 7319
+}

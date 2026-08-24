@@ -1,0 +1,60 @@
+schema_version: 1
+stage: exp3_conformation
+chain:
+  model: plain
+  n_beads: 256
+  bond_length_sigma: 0.97
+  sigma_nm: 2.5
+  bp_per_bead: 7.3
+families: [random_globule, static_loop, local_bend, forced_crossing, mirrored_crossing]
+replicas: 4
+seed_base: 505000
+topo:
+  placement: static
+  segment_length: 20
+  soft_A_kbt: 2.0
+  soft_memory_kbt: 20.0
+  relocation_rate: 0.0
+confinement:
+  sphere_radius_sigma: 8.0
+  compress_steps: 50000
+schedule:
+  n_equil: 50000
+  n_prod: 300000
+  chunk: 1000
+  dump_every: 10000
+  checkpoint_every: 50000
+  timestep_tau: 0.01
+passage:
+  every: 5
+  min_sep_beads: 3
+  frames_max: 10000
+geometry:
+  partner_min_sep_beads: 40
+  tangent_span_beads: 3
+  contact_distance_sigma: 1.35
+  distance_k_kbt_per_sigma2: 20.0
+  bend_target_deg: 90.0
+  bend_k_kbt_per_rad2: 10.0
+  crossing_target_deg: 90.0
+  chirality_k_kbt: 20.0
+control:
+  topo_off_families: [random_globule, static_loop, local_bend, forced_crossing, mirrored_crossing]
+  replicas: 1
+cadence_sensitivity:
+  families: [forced_crossing, mirrored_crossing]
+  every: 1
+  replicas: 1
+analysis:
+  burn_in_steps: 50000
+  rho_radius_nm: 7.5
+  contact_cutoff_nm: 3.75
+  min_contour_separation_bp: 73.0
+  tangent_half_window_bp: 43.8
+  debounce_steps: 1000
+  bootstrap_samples: 5000
+  match_rho_relative: 0.25
+  match_N_c_absolute: 5.0
+  match_alpha_rad: 0.25
+  match_theta_G_rad: 0.25
+  match_R_g_relative: 0.25

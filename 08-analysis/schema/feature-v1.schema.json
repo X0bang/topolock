@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:integration:feature:v1",
+  "title": "TopoLock aligned local feature record v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "record_id", "run_id", "data_class", "partition_role", "chain_form", "segment_id", "frame_index", "md_block", "dt_blocks", "source_stage", "config_sha256", "provenance_ref", "time_basis", "observable_definition", "units", "local", "uncertainty", "loop_geometry", "motor_state", "ctd_state", "force_protocol"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:integration:feature:v1"},
+    "record_id": {"type": "string", "minLength": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "data_class": {"enum": ["synthetic", "real", "reference"]},
+    "partition_role": {"enum": ["synthetic_fixture", "calibration", "held_out", "reference"]},
+    "chain_form": {"enum": ["ring", "open_chain"]},
+    "segment_id": {"type": "string", "minLength": 1},
+    "frame_index": {"type": "integer", "minimum": 0},
+    "md_block": {"type": "integer", "minimum": 0},
+    "dt_blocks": {"type": "integer", "minimum": 1},
+    "source_stage": {"type": "string", "minLength": 1},
+    "config_sha256": {"$ref": "#/$defs/digest"},
+    "provenance_ref": {"type": "string", "minLength": 1},
+    "time_basis": {"$ref": "#/$defs/timeBasis"},
+    "observable_definition": {"$ref": "#/$defs/observableDefinition"},
+    "units": {"$ref": "#/$defs/units"},
+    "local": {"$ref": "#/$defs/local"},
+    "uncertainty": {"$ref": "#/$defs/uncertainty"},
+    "loop_geometry": {"$ref": "#/$defs/loopGeometry"},
+    "motor_state": {"$ref": "#/$defs/motorState"},
+    "ctd_state": {"$ref": "#/$defs/ctdState"},
+    "force_protocol": {"$ref": "#/$defs/forceProtocol"}
+  },
+  "allOf": [
+    {"if": {"properties": {"data_class": {"const": "synthetic"}}}, "then": {"properties": {"partition_role": {"const": "synthetic_fixture"}}}},
+    {"if": {"properties": {"data_class": {"const": "reference"}}}, "then": {"properties": {"partition_role": {"const": "reference"}}}},
+    {"if": {"properties": {"data_class": {"const": "real"}}}, "then": {"properties": {"partition_role": {"enum": ["calibration", "held_out"]}}}}
+  ],
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "timeBasis": {
+      "type": "object", "additionalProperties": false,
+      "required": ["basis_id", "engine", "coordinate", "block_definition", "physical_seconds_per_block", "mapping_provenance_ref"],
+      "properties": {
+        "basis_id": {"type": "string", "minLength": 1},
+        "engine": {"enum": ["synthetic", "lammps", "openmm"]},
+        "coordinate": {"const": "simulation_block"},
+        "block_definition": {"type": "string", "minLength": 1},
+        "physical_seconds_per_block": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "mapping_provenance_ref": {"type": ["string", "null"]}
+      },
+      "oneOf": [
+        {"properties": {"physical_seconds_per_block": {"type": "null"}, "mapping_provenance_ref": {"type": "null"}}},
+        {"properties": {"physical_seconds_per_block": {"type": "number", "exclusiveMinimum": 0}, "mapping_provenance_ref": {"type": "string", "minLength": 1}}}
+      ]
+    },
+    "observableDefinition": {
+      "type": "object", "additionalProperties": false,
+      "required": ["extractor_id", "extractor_version", "window", "contact_cutoff_nm", "contact_definition", "density_definition", "alpha_definition", "theta_g_definition"],
+      "properties": {
+        "extractor_id": {"type": "string", "minLength": 1}, "extractor_version": {"type": "integer", "minimum": 1},
+        "window": {"type": "object", "additionalProperties": false, "required": ["kind", "half_width_beads"], "properties": {"kind": {"const": "contour_centered"}, "half_width_beads": {"type": "integer", "minimum": 1}}},
+        "contact_cutoff_nm": {"type": "number", "exclusiveMinimum": 0}, "contact_definition": {"type": "string", "minLength": 1},
+        "density_definition": {"type": "string", "minLength": 1}, "alpha_definition": {"type": "string", "minLength": 1}, "theta_g_definition": {"type": "string", "minLength": 1}
+      }
+    },
+    "units": {
+      "type": "object", "additionalProperties": false,
+      "required": ["time", "rho", "n_contacts", "angle", "contour", "force", "length", "ctd_residence"],
+      "properties": {"time": {"const": "simulation_block"}, "rho": {"const": "dimensionless_local_volume_fraction"}, "n_contacts": {"const": "count"}, "angle": {"const": "radian"}, "contour": {"const": "zero_based_bead_index"}, "force": {"const": "piconewton"}, "length": {"const": "nanometer"}, "ctd_residence": {"const": "simulation_block"}}
+    },
+    "local": {
+      "type": "object", "additionalProperties": false,
+      "required": ["rho", "n_contacts", "alpha_rad", "theta_g_rad", "contour_indices"],
+      "properties": {"rho": {"type": "number", "minimum": 0, "maximum": 1}, "n_contacts": {"type": "integer", "minimum": 0}, "alpha_rad": {"type": "number", "minimum": 0, "maximum": 3.141592653589793}, "theta_g_rad": {"type": "number", "minimum": 0, "maximum": 3.141592653589793}, "contour_indices": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}}}
+    },
+    "uncertainty": {
+      "type": "object", "additionalProperties": false,
+      "required": ["standard_error", "sampling_unit", "method", "independence_assumption"],
+      "properties": {
+        "standard_error": {"type": "object", "additionalProperties": false, "required": ["rho", "n_contacts", "alpha_rad", "theta_g_rad", "loop_length_beads", "left_intake", "right_intake", "ctd_bridge_count", "ctd_capture_fraction", "ctd_residence_blocks"], "properties": {"rho": {"type": "number", "minimum": 0}, "n_contacts": {"type": "number", "minimum": 0}, "alpha_rad": {"type": "number", "minimum": 0}, "theta_g_rad": {"type": "number", "minimum": 0}, "loop_length_beads": {"type": "number", "minimum": 0}, "left_intake": {"type": "number", "minimum": 0}, "right_intake": {"type": "number", "minimum": 0}, "ctd_bridge_count": {"type": "number", "minimum": 0}, "ctd_capture_fraction": {"type": "number", "minimum": 0}, "ctd_residence_blocks": {"type": "number", "minimum": 0}}},
+        "sampling_unit": {"type": "string", "minLength": 1}, "method": {"type": "string", "minLength": 1}, "independence_assumption": {"const": true}
+      }
+    },
+    "loopGeometry": {"type": "object", "additionalProperties": false, "required": ["chain_id", "left_anchor", "right_anchor", "loop_length_beads", "left_intake", "right_intake"], "properties": {"chain_id": {"type": "string", "minLength": 1}, "left_anchor": {"type": "integer", "minimum": 0}, "right_anchor": {"type": "integer", "minimum": 0}, "loop_length_beads": {"type": "integer", "minimum": 1}, "left_intake": {"type": "integer", "minimum": 0}, "right_intake": {"type": "integer", "minimum": 0}}},
+    "motorState": {"type": "object", "additionalProperties": false, "required": ["state", "bound", "update_id"], "properties": {"state": {"enum": ["active_one_sided", "active_two_sided", "active_mixed", "frozen", "bridge_only", "atp_off", "motor_off", "unbound"]}, "bound": {"type": "boolean"}, "update_id": {"type": "integer", "minimum": 0}}},
+    "ctdState": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["mode", "line_id", "bridge_count", "capture_fraction", "residence_blocks"], "properties": {"mode": {"const": "off"}, "line_id": {"const": "off"}, "bridge_count": {"const": 0}, "capture_fraction": {"const": 0}, "residence_blocks": {"const": 0}}},
+        {"type": "object", "additionalProperties": false, "required": ["mode", "line_id", "bridge_count", "capture_fraction", "residence_blocks", "k_off_per_block"], "properties": {"mode": {"const": "implicit_spring"}, "line_id": {"const": "implicit-spring"}, "bridge_count": {"type": "integer", "minimum": 0}, "capture_fraction": {"type": "number", "minimum": 0, "maximum": 1}, "residence_blocks": {"type": "number", "minimum": 0}, "k_off_per_block": {"type": "number", "minimum": 0}}},
+        {"type": "object", "additionalProperties": false, "required": ["mode", "line_id", "bridge_count", "capture_fraction", "residence_blocks", "n_prot"], "properties": {"mode": {"const": "explicit_particles"}, "line_id": {"const": "explicit-particles"}, "bridge_count": {"type": "integer", "minimum": 0}, "capture_fraction": {"type": "number", "minimum": 0, "maximum": 1}, "residence_blocks": {"type": "number", "minimum": 0}, "n_prot": {"type": "integer", "minimum": 0}}}
+      ]
+    },
+    "forceProtocol": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "none"}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "endpoint_force_pn"], "properties": {"kind": {"const": "constant_force"}, "endpoint_force_pn": {"type": "number", "exclusiveMinimum": 0}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "endpoint_separation_nm"], "properties": {"kind": {"const": "fixed_separation"}, "endpoint_separation_nm": {"type": "number", "exclusiveMinimum": 0}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "body_force_pn"], "properties": {"kind": {"const": "curtain_field"}, "body_force_pn": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}}}
+      ]
+    }
+  }
+}

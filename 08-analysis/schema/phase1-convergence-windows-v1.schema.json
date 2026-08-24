@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:stage10:phase1-convergence-windows:v1",
+  "title": "Stage-10 Phase-1 convergence-window evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "config_sha256", "window_definition", "records"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:stage10:phase1-convergence-windows:v1"},
+    "config_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "window_definition": {"const": "replica_block_autocorrelation_and_stationarity_v1"},
+    "records": {
+      "type": "array", "minItems": 3,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["replica_id", "tau_blocks", "independent_windows", "stationarity_passed"],
+        "properties": {
+          "replica_id": {"type": "string", "minLength": 1},
+          "tau_blocks": {"type": "number", "exclusiveMinimum": 0},
+          "independent_windows": {"type": "integer", "minimum": 3},
+          "stationarity_passed": {"const": true}
+        }
+      }
+    }
+  }
+}

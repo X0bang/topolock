@@ -1,0 +1,69 @@
+schema_version: 1
+model_version: integrated_symmetric_v1
+contracts:
+  - key: stage10
+    producer: 10-open-chain-condensin-II
+    contract_name: extrusion_trajectory
+    contract_version: 1
+    fixture_filename: stage10_contract.json
+    repository_relative_path: 10-open-chain-condensin-II/outfile/contracts/extrusion_trajectory.json
+    input_contracts: []
+    schema_versions:
+      config: 2
+      polymer_hdf5: 1
+      lef_hdf5: 1
+      metadata: 1
+      manifest: 1
+    required_gates:
+      software: pass
+      phase0: pass
+      phase1_calibration: pass
+      no_crossing: pass
+      phase3_coupled: pass
+      active_trajectory: pass
+      frozen_trajectory: pass
+      nonzero_constant_force_scan: pass
+      endpoint_tether_nuisance_reported: pass
+      curtain_force_separated: pass
+  - key: stage05
+    producer: 05-exp3-conformation
+    contract_name: geometry_features
+    contract_version: 1
+    fixture_filename: stage05_contract.json
+    repository_relative_path: 05-exp3-conformation/outfile/contracts/geometry_features.json
+    input_contracts:
+      - stage10
+    schema_versions:
+      feature_table: 1
+      provenance: 1
+    required_gates:
+      feature_contract_frozen: pass
+      time_alignment: pass
+      active_frozen_coverage: pass
+      domain_mask: pass
+  - key: stage08
+    producer: 08-analysis
+    contract_name: passage_topology_integration
+    contract_version: 1
+    fixture_filename: stage08_contract.json
+    repository_relative_path: 08-analysis/outfile/contracts/passage_topology_integration.json
+    input_contracts:
+      - stage10
+      - stage05
+    schema_versions:
+      local_hazard: 1
+      event_stream: 1
+      global_topology: 1
+      provenance: 1
+    required_gates:
+      integration_contract_frozen: pass
+      symmetric_passage_rule: pass
+      explicit_passage_execution: pass
+      global_topology_tracking: pass
+topology_gate:
+  contract_key: stage08
+  required_methods:
+    - direct_bridging
+    - stochastic_infinity
+    - minimally_interfering
+  unavailable_reason_code: open_chain_topology_gate_unmet

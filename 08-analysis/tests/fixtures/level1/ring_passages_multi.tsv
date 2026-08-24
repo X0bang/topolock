@@ -1,0 +1,5 @@
+# synthetic ambiguous interval fixture; not a scientific result
+# step_prev	step_curr	i	j	s	sign
+100	110	3	21	0.25	1
+100	110	4	22	0.75	-1
+200	210	5	29	0.50	1

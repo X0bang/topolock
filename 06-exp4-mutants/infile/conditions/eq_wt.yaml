@@ -1,0 +1,18 @@
+schema_version: 1
+condition_id: eq_wt
+display_name: EQ + WT
+factors:
+  motor:
+    state: frozen_zero_speed
+    speed: 0
+    passive_clamp: true
+  passage:
+    state: "on"
+    implementation: explicit_symmetric
+    barrier_high_sensitivity: false
+  ctd_bridge:
+    state: "on"
+    realization: upstream_frozen
+    residence_parameter: ctd_k_off
+    ctd_k_off: upstream_frozen
+    residual_function_sensitivity: none

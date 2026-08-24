@@ -1,0 +1,54 @@
+{
+  "payload_schema_version": 1,
+  "producer": "05-exp3-conformation",
+  "contract_name": "geometry_features",
+  "model_version": "integrated_symmetric_v1",
+  "production_eligible": false,
+  "shared_invariants_sha256": "4c99e51902dd64a703e38720db368b052b39ed42a5c54db7747d5be43b73cfc6",
+  "force_protocol_sha256": "d3baf15ce9bb97b7ec03e1b48ad0fde33d745ec65d04f2b89d735103632a701a",
+  "force_coverage_pn": [0.07, 0.2, 0.5, 1.2],
+  "input_contract_sha256": {
+    "stage10": "e518cf0be4eb76f1ddc838590035f888f82420ed7c7b670633d8c2a129f92333"
+  },
+  "schema_versions": {
+    "feature_table": 1,
+    "provenance": 1
+  },
+  "gates": {
+    "active_frozen_coverage": "pass",
+    "domain_mask": "pass",
+    "feature_contract_frozen": "pass",
+    "time_alignment": "pass"
+  },
+  "feature_schema_version": 1,
+  "fixture_schema_version": 1,
+  "producer_stage": "05-exp3-conformation",
+  "rows": [
+    {
+      "N_c": 4,
+      "alpha": 1.2,
+      "ctd_state": "on",
+      "end_block": 10,
+      "loop_geometry": {"anchor_separation_beads": 25},
+      "motor_activity": "active_extrusion",
+      "rho": 0.01,
+      "start_block": 0,
+      "theta_G": 0.4,
+      "window_id": "active-window"
+    },
+    {
+      "N_c": 3,
+      "alpha": 1.1,
+      "ctd_state": "on",
+      "end_block": 10,
+      "loop_geometry": {"anchor_separation_beads": 25},
+      "motor_activity": "frozen_zero_speed",
+      "rho": 0.009,
+      "start_block": 0,
+      "theta_G": 0.3,
+      "window_id": "frozen-window"
+    }
+  ],
+  "synthetic": true,
+  "time_alignment_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+}

@@ -1,0 +1,73 @@
+{
+  "format": "topolock.conformation_features",
+  "schema_version": 1,
+  "status": "frozen_for_08",
+  "required_user_columns": [
+    "time",
+    "motor_mode",
+    "motor_speed",
+    "left",
+    "right",
+    "loop_length",
+    "force_condition",
+    "rho",
+    "N_c",
+    "alpha",
+    "theta_G",
+    "loop_geometry",
+    "source_frame",
+    "seed",
+    "config_hash",
+    "provenance"
+  ],
+  "definitions": {
+    "rho": {
+      "definition_id": "contour_length_density_sphere_r7p5nm/v1",
+      "radius_nm": 7.5,
+      "unit": "nm^-2",
+      "description": "contour length whose bead centers lie within 7.5 nm of the gate, divided by sphere volume"
+    },
+    "N_c": {
+      "definition_id": "gate_contacts_sample20bp_r3p75nm_sep73bp/v1",
+      "cutoff_nm": 3.75,
+      "minimum_contour_separation_bp": 73.0,
+      "anchor_half_window_bp": 43.8,
+      "arclength_sample_spacing_bp": 20.0,
+      "unit": "count"
+    },
+    "alpha": {
+      "definition_id": "acute_gate_partner_tangent_angle/v1",
+      "formula": "acos(abs(dot(t_gate,t_partner)))",
+      "range": [0.0, 1.5707963267948966],
+      "unit": "radian"
+    },
+    "theta_G": {
+      "definition_id": "gate_bend_half_window43p8bp/v1",
+      "half_window_bp": 43.8,
+      "range": [0.0, 3.141592653589793],
+      "unit": "radian"
+    },
+    "nu_pass": {
+      "definition_id": "completed_passage_events_per_at_risk_step/v1",
+      "unit": "event/MD_step",
+      "zero_event_rule": "retain zero and report one-sided 95% upper bound 2.996/exposure"
+    }
+  },
+  "categorical_rules": {
+    "motor_mode": ["static_control", "one_sided_left", "one_sided_right", "two_sided", "mixed", "off", "unbound"],
+    "force_condition": ["none", "constant_force", "harmonic_tether", "fixed_separation", "curtain"],
+    "source_kind": ["05a_static", "05b_coupled", "05b_coupled_motor_event"],
+    "out_of_domain": ["not_evaluated", true, false]
+  },
+  "alignment_rules": {
+    "feature_rows": "05a uses lagged interval-start geometry with forward exposure; 05b uses exact point snapshots with zero exposure",
+    "motor_events": "lossless event-long table with one row per committed LEF update",
+    "force_factorial": "endpoint, surface, and body-field conditions are encoded in independent columns"
+  },
+  "prohibitions": [
+    "No knot outcome or knot type in this contract",
+    "No use of alpha, theta_G, chirality, or rho in the passage rule",
+    "No interpretation of a 2D loop signature as topology",
+    "No cross-run or nearest-neighbor joining of polymer and motor streams"
+  ]
+}

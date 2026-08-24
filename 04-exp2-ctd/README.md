@@ -1,8 +1,10 @@
 # 04-exp2-ctd —— 实验 2 · CTD 桥联
 
-<!-- 背景导航 -->
-> **不熟悉这个项目？先读这三份**：[`TopoLock-Projecr-Plan.md`](../TopoLock-Projecr-Plan.md) 科学问题与实验设计｜[`CLAUDE.md`](../CLAUDE.md) 工程约定与踩过的坑｜[`目录与命名约定.md`](../目录与命名约定.md) 目录结构与命名规则
-<!-- 背景导航 -->
+<!-- Agent 必读 -->
+> **Agent 接手前必须先读根目录背景文档**（不得只看本目录）：
+> [`README.md`](../README.md) 项目总览与状态｜[`AGENTS.md`](../AGENTS.md) 当前工程约束｜[`CLAUDE.md`](../CLAUDE.md) 跨 Agent 背景｜[`TopoLock-Projecr-Plan.md`](../TopoLock-Projecr-Plan.md) 科学计划｜[`目录与命名约定.md`](../目录与命名约定.md) 路径、命名与权威顺序。
+> 必须在 planning、editing、running、reviewing 或 reporting 前读完；冲突按权威顺序和最新实测/正式报告处理。
+<!-- Agent 必读 -->
 
 > **流水线位置**：01 ✅ → 03 ✅ → **`04`** / 05 / 06 → 07 → 08 → 09
 > **对应计划文档**：三节 实验 2　**前一步**：[`03-H1-density/`](../03-H1-density/)　**判读在**：[`08-analysis/`](../08-analysis/)

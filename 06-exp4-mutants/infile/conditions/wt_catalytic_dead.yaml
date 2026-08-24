@@ -1,0 +1,18 @@
+schema_version: 1
+condition_id: wt_catalytic_dead
+display_name: WT + catalytic-dead
+factors:
+  motor:
+    state: active_extrusion
+    speed: upstream_frozen
+    passive_clamp: true
+  passage:
+    state: "off"
+    implementation: disabled
+    barrier_high_sensitivity: false
+  ctd_bridge:
+    state: "on"
+    realization: upstream_frozen
+    residence_parameter: ctd_k_off
+    ctd_k_off: upstream_frozen
+    residual_function_sensitivity: none

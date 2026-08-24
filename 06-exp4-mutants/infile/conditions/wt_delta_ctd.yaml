@@ -1,0 +1,18 @@
+schema_version: 1
+condition_id: wt_delta_ctd
+display_name: WT + delta-CTD
+factors:
+  motor:
+    state: active_extrusion
+    speed: upstream_frozen
+    passive_clamp: true
+  passage:
+    state: "on"
+    implementation: explicit_symmetric
+    barrier_high_sensitivity: false
+  ctd_bridge:
+    state: "off"
+    realization: upstream_frozen
+    residence_parameter: ctd_k_off
+    ctd_k_off: null
+    residual_function_sensitivity: none

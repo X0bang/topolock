@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:integration:event-timing:v1",
+  "title": "TopoLock explicit motor event timing v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "run_id", "config_sha256", "semantics", "records"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:integration:event-timing:v1"},
+    "run_id": {"type": "string", "minLength": 1},
+    "config_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "semantics": {"const": "event_effective_before_frame_at_same_md_block"},
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["event_id", "event_effective_md_block"],
+        "properties": {
+          "event_id": {"type": "integer", "minimum": 0},
+          "event_effective_md_block": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  },
+  "description": "Semantic validation additionally requires event ids contiguous from zero and strictly increasing effective blocks."
+}

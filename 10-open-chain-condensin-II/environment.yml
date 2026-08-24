@@ -1,0 +1,20 @@
+name: topolock-polychrom
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - openmm=8.5.2
+  - cuda-version=12.9
+  - numpy>=2,<3
+  - scipy
+  - h5py
+  - pandas
+  - cython
+  - pyyaml
+  - matplotlib
+  - pytest
+  - pytest-cov
+  - pip
+  - pip:
+      - git+https://github.com/open2c/polychrom.git@1e9ac0f7955c1158b86c98367869ffabe2a04938
+      - -e .

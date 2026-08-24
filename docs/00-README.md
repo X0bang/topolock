@@ -1,24 +1,20 @@
 # 00 · 导读：这套文档怎么读
 
 <!-- 背景导航 -->
-> **不熟悉这个项目？先读这三份**：[`TopoLock-Projecr-Plan.md`](../TopoLock-Projecr-Plan.md) 科学问题与实验设计｜[`CLAUDE.md`](../CLAUDE.md) 工程约定与踩过的坑｜[`目录与命名约定.md`](../目录与命名约定.md) 目录结构与命名规则
+> **不熟悉这个项目？先读这三份**：[`TopoLock-Projecr-Plan.md`](../TopoLock-Projecr-Plan.md) 科学问题与实验设计｜[`AGENTS.md`](../AGENTS.md) 工程约定与踩过的坑｜[`目录与命名约定.md`](../目录与命名约定.md) 目录结构与命名规则
 <!-- 背景导航 -->
 
-这个目录是**代码学习笔记**，不是 API 手册。目标只有一个：让你读完之后，能独立看懂
-项目里的每一行代码为什么长成那个样子，以及它对应科学计划里的哪一步。
+这个目录是代码与建模的学习笔记，不是 API 手册。当前文档口径以 2026-08-23 的路线重构为准：
 
-写作原则（也是你阅读时可以预期的）：
-
-- **由大见小。** 先讲科学问题和整体骨架，再逐个模块拆开。
-- **只讲重点。** 不整段复制代码。凡是贴出来的片段，都是"不看这几行就理解不了"的那种。
-- **坑点单独标。** 凡是 `> ⚠️` 开头的引用块，都是**写错了不会报错、但结果会静默错掉**的地方。
-  这类地方在本项目里出奇地多（LAMMPS 的命令顺序、`pair_coeff` 通配符的上三角展开、KymoKnot 的索引约定）。
-- **诚实区分"已实现"和"还是设计"。** 到 2026-08-14 为止，`lib/topolock/` 的 10 个模块**全部可用**，
-  只剩三个函数级 stub（`observables.twist` / `observables.linking_number` /
-  `build_ring.build_twistable_ring`），而且它们全部属于**已暂缓的扭转支路**。
-  文档里会明确标 ✅ / 🚧 / ⏸️，不会把设计意图写成既成事实。
-- **被推翻的旧结论一律划掉（`~~…~~`）并附一句为什么，不静默删除。** 下一个人会重新想到那条错路，
-  得让他看见它已经被排除过。这是项目约定，见 [`目录与命名约定.md`](../目录与命名约定.md)。
+- 已完成的 Level-1 证据链是 `01 → 03 → 04`；
+- 独立的 `10-open-chain-condensin-II/` extrusion prototype 已基本完成软件工作，下一关是
+  Phase 1 scientific calibration/no-crossing exposure 与 Phase 3 coupled scientific pilot；
+- 当前执行顺序是 **`01 → 03 → 04 → 10 → 05 → 08 → 06 → 条件性 07 → 09`**；
+- 旧的 “condensin I 注入 supercoiling / `ΔLk`，由 `σ_sc` 区分 WT/EQ，继续检验 H3/H4”
+  路线已经撤销，不再是 active model；
+- 当前 WT/EQ 主模型是 **active motor vs frozen/zero-speed motor**。步骤 03 的 spherical
+  confinement 是已完成的 Level-1 isolation experiment，也是历史上的 WT/EQ proxy，不能继续
+  冒充动态 extrusion。
 
 ---
 
@@ -26,112 +22,131 @@
 
 | 编号 | 标题 | 讲什么 | 什么时候读 |
 |---|---|---|---|
-| 01 | [项目全景](01-项目全景.md) | 要解释的实验现象、四个假说（H3/H4 已暂缓）、**「实验 1–4」与「假说 H1–H4」两套划分怎么对上目录**、为什么分两级尺度 | **先读这个**，否则后面所有取舍都看不出动机 |
-| 02 | [整体架构](02-整体架构.md) | 代码分几层、数据怎么流、一次运行到底发生了什么 | 第二读。有了这张图，任何一个模块都能定位 |
-| 03 | [物理模型](03-物理模型.md) | 珠簧链、FENE、WCA、以及"软核穿越"这个核心机制 | 想懂 `forcefield/*.lam` 里每一行的含义时读 |
-| 04 | [模块详解 · 模拟侧](04-模块详解-模拟侧.md) | `datafile.py` / `topo_segment.py` / `driver.py` / `build_ring.py` | 要动模拟代码时读 |
-| 05 | [模块详解 · 分析侧](05-模块详解-分析侧.md) | `knots.py` / `knots_pk.py` / `kmt.py` / `passage.py` / `observables.py` | 要动分析代码时读 |
-| 06 | [第三方代码](06-第三方代码.md) | 复用了谁的代码、怎么用、上游有哪些 bug | 想知道"这段逻辑的出处"时读 |
-| 07 | [与设计文档的出入](07-与设计文档的出入.md) | 调研推翻了计划文档里的哪些假设 | **重要**。计划文档有几处说法是错的，这里逐条对账 |
-| 08 | [下一步](08-下一步.md) | 还差什么、路线怎么走、算力怎么估 | 想接着往下写代码时读 |
+| 01 | [项目全景](01-项目全景.md) | 科学问题、已完成证据、新路线与模型边界 | **先读** |
+| 02 | [整体架构](02-整体架构.md) | LAMMPS Level 1 与 OpenMM+polychrom 10 的并行数据流、未来耦合接口 | 第二读 |
+| 03 | [物理模型](03-物理模型.md) | Level-1 bead-spring/soft-core/CTD 模型，以及 10 的 extrusion-only 边界 | 要解释模型参数时读 |
+| 04 | [模块详解 · 模拟侧](04-模块详解-模拟侧.md) | `datafile.py` / `topo_segment.py` / `driver.py` / `build_ring.py` | 改现有 LAMMPS 模拟代码时读 |
+| 05 | [模块详解 · 分析侧](05-模块详解-分析侧.md) | knot typing、KMT、passage、observables | 改拓扑分析时读 |
+| 06 | [第三方代码](06-第三方代码.md) | 上游依赖、接口与已知坑 | 查实现出处时读 |
+| 07 | [与设计文档的出入](07-与设计文档的出入.md) | 被证据推翻的旧假设 | **重要；旧计划与现状冲突时以这里和步骤报告为准** |
+| 08 | [下一步](08-下一步.md) | 新执行顺序、integration contract、算力与验收门 | 接着推进时读 |
+
+10 的专属规格不塞进上述 8 篇 Level-1 代码笔记：先读
+[`10-open-chain-condensin-II/README.md`](../10-open-chain-condensin-II/README.md)，再读
+[`plan.md`](../10-open-chain-condensin-II/plan.md)。
 
 ---
 
-## 现在到哪一步了（2026-08-14）
+## 当前状态
 
-- **步骤 01 已通过**：`static` 组结型中位半衰期 3.05×10⁷ 步 vs `random` 组 1.5×10⁶ 步（约 20 倍差），
-  162 项自检全绿 —— 引擎与分析链路可信。
-- **步骤 03 主曲线已出**：对称规则下 `B_topo(φ)` 随填充分数**单调上升**，零点在 **φ ≈ 0.007**；
-  无约束基准 **−0.169 ± 0.075**（自由空间里净解结），φ=0.03 时 **+0.743 ± 0.093**。
-  **是 confinement 把符号翻过来的。** 无 topo 段的对照跑检出 **0 次**穿越。
-  详见 [`03-H1-density/plan.md` §12](../03-H1-density/plan.md)。
-- **04 已有两条独立模型线并完成 pilot。** 入口位于
-  `04-exp2-ctd/CDT-implicit-spring-line/script/run_exp2_ctd.py` 与
-  `04-exp2-ctd/CDT-explicit-particles-line/script/run_brackley.py`。
-  **02 / 05 / 06 / 07 的 `script/` 仍空。** 02 因超螺旋暂缓；05 **现有引擎就够用**，纯粹是排期；06 三组可用现有旋钮近似；
-  07（H2 几何选择规则）要另写一套穿越判定与执行引擎。
+| 目录 | 状态 | 当前定位 |
+|---|---|---|
+| `01-baseline-repro/` | ✅ 完成 | 验证 LAMMPS soft-core passage 与 topology analysis 管线 |
+| `02-twist-calibration/` | ⏸️ 历史支路 | twist/supercoiling 不在 active route；保留技术档案 |
+| `03-H1-density/` | ✅ 完成 | closed-ring Level-1 isolation：均匀 confinement 如何改变 passage 后果 |
+| `04-exp2-ctd/` | ✅ 完成 | implicit-spring 与 explicit-particles 两条 CTD/bridging 线；以显式线为主解释线 |
+| `10-open-chain-condensin-II/` | 🧰 软件骨架就位，科学阶段待跑 | environment/lock、package/CLI、Phase 0–3 scaffold 与 tests 已有；Phase 1/3 scientific runs 未完成 |
+| `05-exp3-conformation/` | 🚧 待做 | `05a` 静态几何基底 + `05b` 10 输出的动态构象 |
+| `08-analysis/` | 🚧 待做 | living integration layer；先集成对称 passage，再吸收 06/条件性 07 |
+| `06-exp4-mutants/` | 🚧 待做 | 机制性突变体矩阵 |
+| `07-H2-rule/` | ⏳ 条件性 | 只有集成后的对称规则留下系统残差才启动 |
+| `09-result/` | 🚧 待做 | 最终图表、来源、误差和模型边界 |
 
----
-
-## 三条最快的捷径
-
-如果你时间有限，只读三样东西也能建立可用的心智模型：
-
-1. **[01 的"一句话版本"](01-项目全景.md#一句话版本)** —— 知道我们在算什么。
-2. **[02 的数据流图](02-整体架构.md#一次运行到底发生了什么)** —— 知道数据从哪来到哪去。
-3. **[03 的"软核穿越"一节](03-物理模型.md#2-核心机制软核穿越)** —— 知道"让 DNA 穿过 DNA"这件
-   不物理的事，在代码里是怎么被合法地做出来的。这是整个项目最反直觉的一个设计。
+04 的完成证据与限制见 [`04-exp2-ctd/outfile/report.md`](../04-exp2-ctd/outfile/report.md)：
+两条线均有生产数据与同口径分析；explicit-particles 在 `N_prot=20–30` 给出可解析转变，
+implicit-spring 保留为机制/工程对照。
 
 ---
 
-## 代码在哪
+## 两套执行系统，不要混成一个 stage
 
+```text
+现有 LAMMPS / Level 1 evidence
+  01 → 03 → 04 ───────────────┐
+
+独立 OpenMM + polychrom
+  10 open-chain extrusion-only ├→ 05 → 08 → 06 → 条件性 07 → 09
+                               ┘
 ```
+
+`10-open-chain-condensin-II/`：
+
+- 不进 `topolock.paths.STAGE_DIRS`；
+- 不是原计划中 `0.2–1 kbp/bead` 的 coarse Level 2；
+- v0 不含 TopoII、strand passage、knot typing、twist/supercoiling 或 CTD；
+- 使用 human condensin II 作为直接 calibration anchor，但未来解释 condensin I WT/EQ 时必须
+  保留 species transfer 的不确定性。
+
+当前工程状态不是“仅设计”：`topolock-polychrom` environment/lock、project package/CLI、
+calibration/coupled dry-run scripts 与 Phase 0–3 scaffold 已存在；pytest 基线为
+`164 passed + 30 subtests`。Phase 0 已归档 Reference/CPU、fixed-bond 与 HDF5 round-trip 的
+mandatory pass；CUDA 因当前 sandbox 不暴露 device 仍未作 real-device verification。Phase 2
+已有可复查的持久化 motor output。尚未完成的是 Phase 1 scientific calibration/no-crossing
+exposure，以及 Phase 3 coupled scientific simulation/production。
+
+`08-analysis/` 和 `09-result/` 也不进 `STAGE_DIRS`：前者是跨工作线集成，后者是定稿结果。
+
+---
+
+## 最重要的接口纪律
+
+未来耦合不是把 motor speed 直接塞进一个 knotting rate：
+
+```text
+10 动态构象
+  ρ(t), N_c(t), α(t), θ_G(t), loop/slip-link geometry
+                     │
+                     ├── 03/05：密度与几何基底
+                     └── 04：CTD bridge/retention 条件
+                                      ↓
+                           local passage attempt rate ν_pass
+                                      ↓
+                          explicit global topology tracking
+```
+
+禁止直接写 `k_knot(v_LE)`：motor speed 只通过它造成的构象历史影响局部 `ν_pass`，一次
+passage 最终是 create、remove 还是不改变结型，必须由整条链的拓扑状态显式判定。
+
+开链若要提出 topology claim，仍须至少三种 closure methods 交叉验证；只跑一种 closure
+可以做探索性诊断，不能支撑正式结论。端点加载一律使用 constant force，不用固定端点距离
+代替力学实验。
+
+---
+
+## 代码与目录地图
+
+```text
 <project>/
-├── TopoLock-Projecr-Plan.md   ← 科学计划书（约 450 行中文，是规格）
-├── README.md                  ← 项目地图：一眼看完整条流水线
-├── CLAUDE.md                  ← 给 AI 助手的项目约定
-├── docs/                      ← 你正在读的这个目录
-│
-│   ── 共享物件（不属于任何一个步骤，所以不编号）──
-├── lib/topolock/              ← 10 个 Python 模块，共约 4620 行（不含 __init__.py）
-├── lib/tests/                 ← 不需要 LAMMPS 的自检（test_passage / test_observables / test_kmt）
-├── forcefield/                ← LAMMPS 力场模板（两个 .lam）
-├── external/                  ← 第三方代码，只读，不进版本库
-├── tools/                     ← setup / 可移植性自检 / bash 公共头
-│
-│   ── 流水线（按执行顺序编号，01–07 都是模拟步骤）──
-├── 01-baseline-repro/         ← 复现 NAR 2022，验证引擎与分析链路      ✅ 已通过
-├── 02-twist-calibration/      ← 可扭转链 + 对 Brackley 解析曲线标定    ⏸️ 本阶段不做超螺旋
-├── 03-H1-density/             ← 实验 1 · 压缩臂：扫 confinement 半径   ✅ 主曲线已出
-├── 04-exp2-ctd/               ← 实验 2：CTD 桥联 → 打结速率           ✅ 代码就位
-├── 05-exp3-conformation/      ← 实验 3：固定浓度，改排列方式           🚧 空
-├── 06-exp4-mutants/           ← 实验 4：四组突变体对照                 🚧 空
-├── 07-H2-rule/                ← 几何选择性穿越规则（H2）               🚧 空
-│   │
-│   ├── infile/                ← 输入（参数 YAML、初始构型）
-│   ├── script/                ← 入口脚本
-│   ├── outfile/               ← 输出（gitignore）
-│   └── analysis/              ← 这一步自己的分析脚本与图
-│
-├── 08-analysis/               ← 跨步骤判读 + knotting kernel 拟合
-└── 09-result/                 ← 最终图表与报告
+├── lib/topolock/                    Level-1 共享模块
+├── forcefield/                      LAMMPS Level-1 力场
+├── 01-baseline-repro/               ✅
+├── 02-twist-calibration/            ⏸️ 历史支路
+├── 03-H1-density/                   ✅ closed-ring isolation
+├── 04-exp2-ctd/                     ✅ 两条 bridging 模型线
+├── 05-exp3-conformation/            🚧 静态 + 动态构象
+├── 06-exp4-mutants/                 🚧 机制性突变体矩阵
+├── 07-H2-rule/                      ⏳ 条件性 residual model
+├── 08-analysis/                     🚧 integration layer
+├── 09-result/                       🚧 最终产物
+└── 10-open-chain-condensin-II/      🧰 软件骨架就位，scientific runs 待完成
 ```
 
-> 🔴 **2026-08-14 目录重排。** 原来目录是照「假说 H1–H4」切的，而计划文档第三节是照
-> 「实验 1–5」切的，两套划分对不上，实验 2/3/4 一度**没有任何目录**。现已一一对应。
-> 一并删掉的是 ~~`04-H3-torsion/`（扭转组）~~ 与 ~~`06-H4-combined/`~~ ——
-> 被解释的实验底物存不住超螺旋（[07 的 C4](07-与设计文档的出入.md)），H3/H4 暂缓，
-> 目录不再占编号。原 `07-analysis/` → `08-analysis/`，原 `08-result/` → `09-result/`。
-> 两套划分的完整对照表见 [01 的"实验编号 ↔ 目录"](01-项目全景.md#实验编号--假说--目录三套编号怎么对上)。
-
-**01–07 每个目录内部都是同一套 `infile / script / outfile / analysis` 四件套**，
-换一个步骤不用重新认路。**每个步骤目录下有自己的 `README.md`**，讲这一步做什么、
-怎么跑、怎么算通过 —— 目录本身就是文档，不必先来 `docs/` 查。
-
-08 和 09 不是模拟步骤（没有 LAMMPS 运行、没有副本、没有 `infile/`），
-所以它们**不在 `paths.py` 的 `STAGE_DIRS` 里**（那张表现在有 **7** 项，就是 01–07），
-而各有一个独立常量：`CROSS_ANALYSIS_DIR` / `RESULT_DIR`。
-
-> ⚠️ `external/` 里的东西**不要改**。它由 `tools/setup_external.sh` 重新拉取，
-> 你的修改会在下次 setup 时静默消失。需要改上游行为，就在我们自己的模块里包一层。
+> ⚠️ `external/` 是 setup 时重新拉取的只读依赖，不要改。需要改变行为，在项目自己的模块中
+> 包装。10 已使用独立 environment、version/commit lock、package/CLI 和 output contract；继续
+> 保持与现有 Level-1 driver 隔离。
 
 ---
 
-## 一个阅读时反复会碰到的名词表
+## 名词表
 
-先放这里，后面文档不再重复解释。
-
-| 名词 | 意思 |
+| 名词 | 当前含义 |
 |---|---|
-| **bead** | 粗粒化的一个珠子。Level 1 里 1 bead ≈ 7 bp DNA |
-| **ring / 闭环** | 首尾相连的环状链。本阶段全用环 —— ~~因为 ΔLk 只在闭合曲线上有严格定义~~ 这条理由已随超螺旋一并暂缓（见下），**当前的理由是闭环的结型判定没有"该怎么闭合"的歧义**（开链要跨三种闭合方案交叉验证，而工具做不到，见 [07 的 B1](07-与设计文档的出入.md)） |
-| **strand passage** | 一段 DNA 穿过另一段 DNA。真实世界里由 topo II 酶催化 |
-| **topo 段** | 被 topo II 酶"抓住"的那 50 个 bead。代码里表现为一段特殊的原子类型 |
-| **软核 / soft core** | 一种允许粒子互相重叠的势函数。用它来模拟"酶打开了 DNA 让另一段通过" |
-| **结型 / knot type** | 3₁（三叶结）、5₁（五叶结）、0₁（无结）等拓扑分类 |
-| **KMT 化简** | Koniaris–Muthukumar–Taylor：在不改变结型的前提下删掉链上冗余 bead。判型代价由投影交叉数决定，压紧之后不化简根本判不动（`lib/topolock/kmt.py`） |
-| **φ（填充分数）** | = N/(8R³)，bead 直径取 1σ。步骤 03 的扫描轴 |
-| **~~Lk / Tw / Wr~~ → Wr** | ~~linking number / twist / writhe，满足 Lk = Tw + Wr~~ **本阶段只用 writhe**：不做扭转就没有 frame，Tw 与 Lk 无从定义（`observables.twist` / `linking_number` 明确抛异常）。Wr 当作"缠绕程度"的代理量报，**不是拓扑不变量**。理由见 [07 的 C4](07-与设计文档的出入.md) |
-| **B_topo** | = P_create − P_remove，"每次穿越平均净制造多少个结"的偏置。**本阶段的核心测量量**。⚠️ 两项**分母不同**（按穿越的起始态分开），共用一个分母会让它在稳态下恒等于 0，见 [07 的 A13](07-与设计文档的出入.md) |
-| **步骤 01–07** | 流水线的七个模拟步骤（`STAGE_DIRS` 里的七项）；08/09 是收尾目录，不是步骤。路线见 [08](08-下一步.md) |
+| `B_topo` | `P_create − P_remove`；两个条件概率使用不同起始态分母 |
+| `ν_pass` | 给定局部构象与 CTD 条件下的 passage attempt rate；是未来耦合的局部接口 |
+| `ρ(t), N_c(t)` | 动态局部密度与 contact number |
+| `α(t), θ_G(t)` | juxtaposition 的局部夹角/几何描述量；定义必须在 05/08 固定 |
+| active motor | 持续更新 1D anchors 并驱动 dynamic slip-link 的 motor |
+| frozen/zero-speed motor | 保留 clamp/bridge 但不主动推进；当前 EQ 主模型与被动对照基础 |
+| 03 confinement | 已完成的均匀压缩 isolation 与 legacy proxy，不是 loop extrusion |
+| CTD residence | 由 `ctd_k_off` 或显式粒子的 binding/bridge 参数控制，**不是** `topo_rate` |
+| `topo_rate` | Level-1 catalytic soft segment 的 relocation clock，不代表 CTD lifetime |

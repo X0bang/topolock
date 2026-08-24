@@ -1,0 +1,6 @@
+# synthetic Level-1 ring fixture; not a scientific result
+# step_prev	step_curr	i	j	s	sign
+100	110	3	21	0.25	1
+200	210	5	29	0.50	-1
+300	310	8	34	0.75	1
+400	410	13	55	0.40	-1

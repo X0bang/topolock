@@ -1,0 +1,22 @@
+schema_version: 1
+protocol_id: topolock_constant_force_v1
+protocol_kind: constant_force
+force_unit: pN
+application: equal_and_opposite_endpoint_load
+primary_force_points:
+  - force_id: f007
+    value_pn: 0.07
+  - force_id: f020
+    value_pn: 0.20
+  - force_id: f050
+    value_pn: 0.50
+  - force_id: f120
+    value_pn: 1.20
+expected_direction: locking_decreases_with_force
+nuisance_controls:
+  - control_id: fixed_endpoint_distance
+    protocol_kind: fixed_endpoint_distance
+    included_in_primary_scan: false
+  - control_id: curtain_field
+    protocol_kind: curtain_field
+    included_in_primary_scan: false

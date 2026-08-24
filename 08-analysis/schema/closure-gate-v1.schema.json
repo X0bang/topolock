@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:integration:closure-gate:v1",
+  "title": "TopoLock open-chain topology closure gate v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "run_id", "config_sha256", "polymer_contract_sha256", "chain_id", "data_class", "provenance_ref", "methods", "cross_method", "localization_method", "topology_preserving_baseline", "explicit_passage_execution"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:integration:closure-gate:v1"},
+    "run_id": {"type": "string", "minLength": 1}, "config_sha256": {"$ref": "#/$defs/digest"}, "polymer_contract_sha256": {"$ref": "#/$defs/digest"}, "chain_id": {"type": "string", "minLength": 1},
+    "data_class": {"enum": ["synthetic", "real"]}, "provenance_ref": {"type": "string", "minLength": 1},
+    "methods": {
+      "type": "object", "additionalProperties": false,
+      "required": ["direct_bridging", "stochastic_infinity", "minimally_interfering"],
+      "properties": {
+        "direct_bridging": {"$ref": "#/$defs/method"},
+        "minimally_interfering": {"$ref": "#/$defs/method"},
+        "stochastic_infinity": {"$ref": "#/$defs/stochasticMethod"}
+      }
+    },
+    "cross_method": {"type": "object", "additionalProperties": false, "required": ["agreement_fraction", "minimum_agreement", "ambiguous_fraction", "maximum_ambiguous_fraction", "sensitivity_passed", "evidence_sha256"], "properties": {"agreement_fraction": {"type": "number", "minimum": 0, "maximum": 1}, "minimum_agreement": {"type": "number", "minimum": 0, "maximum": 1}, "ambiguous_fraction": {"type": "number", "minimum": 0, "maximum": 1}, "maximum_ambiguous_fraction": {"type": "number", "minimum": 0, "maximum": 1}, "sensitivity_passed": {"const": true}, "evidence_sha256": {"$ref": "#/$defs/digest"}}},
+    "localization_method": {"const": "bottom_up"},
+    "topology_preserving_baseline": {"$ref": "#/$defs/evidence"}, "explicit_passage_execution": {"$ref": "#/$defs/evidence"}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "method": {"type": "object", "additionalProperties": false, "required": ["status", "evidence_sha256", "implementation", "observation_count", "ambiguous_fraction"], "properties": {"status": {"const": "passed"}, "evidence_sha256": {"$ref": "#/$defs/digest"}, "implementation": {"type": "string", "minLength": 1}, "observation_count": {"type": "integer", "minimum": 1}, "ambiguous_fraction": {"type": "number", "minimum": 0, "maximum": 1}}},
+    "stochasticMethod": {"type": "object", "additionalProperties": false, "required": ["status", "evidence_sha256", "implementation", "observation_count", "ambiguous_fraction", "sample_count", "minimum_samples_per_observation", "within_method_agreement", "minimum_within_method_agreement"], "properties": {"status": {"const": "passed"}, "evidence_sha256": {"$ref": "#/$defs/digest"}, "implementation": {"type": "string", "minLength": 1}, "observation_count": {"type": "integer", "minimum": 1}, "ambiguous_fraction": {"type": "number", "minimum": 0, "maximum": 1}, "sample_count": {"type": "integer", "minimum": 1}, "minimum_samples_per_observation": {"type": "integer", "minimum": 100}, "within_method_agreement": {"type": "number", "minimum": 0, "maximum": 1}, "minimum_within_method_agreement": {"type": "number", "minimum": 0.95, "maximum": 1}}},
+    "evidence": {"type": "object", "additionalProperties": false, "required": ["evaluated", "passed", "evidence_sha256"], "properties": {"evaluated": {"const": true}, "passed": {"const": true}, "evidence_sha256": {"$ref": "#/$defs/digest"}}}
+  }
+}

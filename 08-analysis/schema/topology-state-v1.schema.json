@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:integration:topology-state:v1",
+  "title": "TopoLock global topology observation v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "status", "chain_form", "gate"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:integration:topology-state:v1"},
+    "status": {"enum": ["available", "unavailable"]},
+    "chain_form": {"enum": ["ring", "open_chain"]},
+    "gate": {"type": "string", "minLength": 1},
+    "state_id": {"type": "string", "minLength": 1},
+    "global_invariant": {"type": "object"},
+    "closure_audit": {"type": "object"}
+  },
+  "oneOf": [
+    {
+      "properties": {"status": {"const": "unavailable"}},
+      "not": {"anyOf": [{"required": ["state_id"]}, {"required": ["global_invariant"]}, {"required": ["closure_audit"]}]}
+    },
+    {
+      "properties": {"status": {"const": "available"}, "gate": {"const": "passed"}},
+      "required": ["state_id", "global_invariant", "closure_audit"],
+      "oneOf": [
+        {"properties": {"chain_form": {"const": "ring"}, "closure_audit": {"$ref": "#/$defs/ringAudit"}}},
+        {"properties": {"chain_form": {"const": "open_chain"}, "closure_audit": {"$ref": "#/$defs/openAudit"}}}
+      ]
+    }
+  ],
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "closureResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "invariant", "ambiguous", "implementation"],
+      "properties": {"status": {"const": "available"}, "invariant": {"type": "object"}, "ambiguous": {"const": false}, "implementation": {"type": "string", "minLength": 1}}
+    },
+    "ringAudit": {
+      "type": "object", "additionalProperties": false,
+      "required": ["methods", "implementation"],
+      "properties": {"methods": {"const": ["closed_ring"]}, "implementation": {"type": "string", "minLength": 1}}
+    },
+    "openAudit": {
+      "type": "object", "additionalProperties": false,
+      "required": ["methods", "results", "implementation", "gate_artifact_sha256", "gate_provenance_ref"],
+      "properties": {
+        "methods": {"type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true, "items": {"enum": ["direct_bridging", "stochastic_infinity", "minimally_interfering"]}},
+        "results": {
+          "type": "object", "additionalProperties": false,
+          "required": ["direct_bridging", "stochastic_infinity", "minimally_interfering"],
+          "properties": {"direct_bridging": {"$ref": "#/$defs/closureResult"}, "stochastic_infinity": {"$ref": "#/$defs/closureResult"}, "minimally_interfering": {"$ref": "#/$defs/closureResult"}}
+        },
+        "implementation": {"type": "string", "minLength": 1},
+        "gate_artifact_sha256": {"$ref": "#/$defs/digest"},
+        "gate_provenance_ref": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "description": "Unavailable open-chain observations contain no knot probability, type or topology claim."
+}

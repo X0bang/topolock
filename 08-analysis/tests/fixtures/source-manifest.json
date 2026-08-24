@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "files": {
+    "source-config.json": {
+      "bytes": 158,
+      "sha256": "a65db473d9e6415cf120f307ebf6ac161d79548586afa381ebf12a32b60e93a2"
+    }
+  },
+  "tree_sha256": "e838ca64f0dd898934b5a62cdbd45a5a3e47f55eb4517c6cbb96aa6b30f4dbb6"
+}

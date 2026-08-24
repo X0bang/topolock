@@ -1,0 +1,37 @@
+schema_version: 1
+experiment_id: exp4_mutants
+run_mode: dry_run_only
+replicas: 4
+matrix_order:
+  - wt_wt
+  - wt_catalytic_dead
+  - wt_delta_ctd
+  - eq_wt
+shared:
+  substrate_contract: lambda_dna_open_chain_v1
+  upstream_model_version: integrated_symmetric_v1
+  force_protocol_id: topolock_constant_force_v1
+  analysis_window:
+    time_coordinate: upstream_frame
+    start: upstream_frozen
+    stop: upstream_frozen
+    persistence_definition: upstream_frozen
+  passage_rule: symmetric
+  ctd_realization: upstream_frozen
+  ctd_residence_parameter: ctd_k_off
+  validation_split: held_out_06
+  topology_endpoint_required: true
+seed_policy:
+  schema_version: 1
+  algorithm: sha256_31bit_v1
+  master_seed: 60260823
+  streams:
+    - initialization
+    - motor
+    - passage
+    - ctd
+    - analysis
+    - release
+upstream_requirements: upstream_requirements.yaml
+force_protocol: force_protocol.yaml
+release_protocol: release_protocol.yaml

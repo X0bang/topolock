@@ -1,5 +1,11 @@
 # overall-flow-chart —— Level 1 全流程图
 
+> ⚠️ **历史快照（2026-08-23）**：现有 `level1_pipeline.*` 仍记录 2026-08-14 以前按
+> H1–H4 切分的旧路线，不是当前执行计划。当前权威顺序是
+> `01 → 03 → 04 → 10 → 05 → 08 → 06 →（有系统性残差才启动 07）→ 09`；
+> `10` 是独立 OpenMM + polychrom fine-grained prototype，不进入 LAMMPS `STAGE_DIRS`。
+> 在图源重画并重新验收前，不要把本目录中的 PDF/PNG 用作当前进度图。
+
 <!-- 背景导航 -->
 > **不熟悉这个项目？先读这三份**：[`TopoLock-Projecr-Plan.md`](../TopoLock-Projecr-Plan.md) 科学问题与实验设计｜[`CLAUDE.md`](../CLAUDE.md) 工程约定与踩过的坑｜[`目录与命名约定.md`](../目录与命名约定.md) 目录结构与命名规则
 <!-- 背景导航 -->

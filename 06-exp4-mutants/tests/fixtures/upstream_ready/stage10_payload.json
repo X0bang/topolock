@@ -1,0 +1,60 @@
+{
+  "payload_schema_version": 1,
+  "producer": "10-open-chain-condensin-II",
+  "contract_name": "extrusion_trajectory",
+  "model_version": "integrated_symmetric_v1",
+  "production_eligible": false,
+  "shared_invariants_sha256": "4c99e51902dd64a703e38720db368b052b39ed42a5c54db7747d5be43b73cfc6",
+  "force_protocol_sha256": "d3baf15ce9bb97b7ec03e1b48ad0fde33d745ec65d04f2b89d735103632a701a",
+  "force_coverage_pn": [0.07, 0.2, 0.5, 1.2],
+  "input_contract_sha256": {},
+  "schema_versions": {
+    "config": 2,
+    "lef_hdf5": 1,
+    "manifest": 1,
+    "metadata": 1,
+    "polymer_hdf5": 1
+  },
+  "gates": {
+    "active_trajectory": "pass",
+    "curtain_force_separated": "pass",
+    "endpoint_tether_nuisance_reported": "pass",
+    "frozen_trajectory": "pass",
+    "no_crossing": "pass",
+    "phase0": "pass",
+    "phase1_calibration": "pass",
+    "nonzero_constant_force_scan": "pass",
+    "phase3_coupled": "pass",
+    "software": "pass"
+  },
+  "config_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "fixture_schema_version": 1,
+  "force_fields": {
+    "constant_force_pn": 0.07,
+    "curtain_body_force_pn": [0.0, 0.0, 0.0],
+    "endpoint_separation_nm": 1000.0
+  },
+  "producer_stage": "10-open-chain-condensin-II",
+  "replicas": [
+    {
+      "left_bead": 1200,
+      "loop_length_beads": 25,
+      "md_block": 0,
+      "motor_activity": "active_extrusion",
+      "replica_id": 0,
+      "right_bead": 1225,
+      "slip_link_present": true
+    },
+    {
+      "left_bead": 1200,
+      "loop_length_beads": 25,
+      "md_block": 0,
+      "motor_activity": "frozen_zero_speed",
+      "replica_id": 1,
+      "right_bead": 1225,
+      "slip_link_present": true
+    }
+  ],
+  "source_tree_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+  "synthetic": true
+}

@@ -1,8 +1,8 @@
 # TopoLock
 
-TopoLock 使用粗粒化 molecular dynamics 与拓扑追踪，研究 condensin I 和
-topoisomerase IIα 如何在 DNA 上形成去蛋白后仍能保留的拓扑锁定结构。项目对应
-*Nature Communications* 16:7239 (2025)。
+TopoLock 使用 coarse-grained molecular dynamics、loop extrusion prototype 与拓扑追踪，
+研究 condensin 和 topoisomerase IIα 如何把 DNA compaction 转化为去蛋白后仍保留的
+topological locking。项目对应 *Nature Communications* 16:7239 (2025)。
 
 核心假说是：**DNA compaction 与 topological locking 是两个可分离过程**。几何压实
 提高 strand passage 的发生机会，但长期残留来自 knot 等拓扑状态，而不是单纯的桥联能量阱。
@@ -19,44 +19,84 @@ P_remove = n_remove / passages starting knotted
 
 两个概率必须使用按起始拓扑状态分开的分母；共用分母会把结果变成接近零的计数恒等式。
 
-当前 Level 1 模型使用 N=1000 的闭环 DNA、对称 soft-core strand-passage 规则和全局
-knot typing。第一阶段不做超螺旋；WT/EQ 差异通过压实程度而不是 twist 建模。
+## 当前路线
 
-## 流水线
+当前执行顺序不是目录编号顺序：
+
+```text
+01 → 03 → 04 → 10 → 05 → 08 → 06 → [仅有系统性残差时启动 07] → 09
+```
+
+其中 01/03/04 已完成。10 已完成 environment lock、核心 package/CLI、Phase 0 CPU/software
+sub-gates 与 Phase 2 motor/test 基线；Phase 1 已正式启动并完成 bounded convergence runs，
+但 relaxation audit 未收敛，完整 Phase 0 仍待 real-device CUDA，Phase 3 coupled simulation
+尚未启动；
+05/08/06 依次负责构型对照、跨模型集成与 prospective validation。06 除 mutant/control 外，
+还必须包含两条硬预测：打结/锁定随**恒力**升高而下降，以及移除 condensin/CTD 后只有拓扑锁
+能够保留。07 不是默认必跑步骤，只有主模型留下系统性、可重复的残差时才启动 H2 rule。
 
 | 目录 | 任务 | 状态 |
 |---|---|---|
-| `01-baseline-repro/` | 复现 NAR 2022 的 soft-core topo II 管线 | ✅ 完成；static/random 解结时标相差约 20 倍 |
-| `02-twist-calibration/` | twistable DNA 标定 | ⏸️ 当前阶段暂缓 |
-| `03-H1-density/` | 实验 1：扫描 DNA density，检验 H1 | ✅ 完成；`B_topo(phi)` 单调上升，零点约 `phi=0.007` |
-| `04-exp2-ctd/` | 实验 2：CTD bridge 与 compaction | ✅ 两条模型线主批次和统一分析完成 |
-| `05-exp3-conformation/` | 实验 3：固定浓度，改变 DNA 构型 | 待开展 |
-| `06-exp4-mutants/` | 实验 4：WT、catalytic-dead、ΔCTD、EQ 对照 | 待开展 |
-| `07-H2-rule/` | H2：geometry-selective passage rule | 待开展；需要新的判定与执行引擎 |
-| `08-analysis/` | 跨实验机制判读与 knotting kernel 拟合 | 待开展 |
-| `09-result/` | 最终图表与报告 | 待开展 |
+| `01-baseline-repro/` | 复现 NAR 2022 soft-core TopoII pipeline | ✅ 完成；static/random 解结时标相差约 20 倍 |
+| `02-twist-calibration/` | twistable DNA calibration | ⏸️ 暂缓；当前底物不支持以 supercoiling 解释主结果 |
+| `03-H1-density/` | Level-1 sphere confinement / density scan | ✅ 完成；`B_topo(phi)` 单调上升，零点约 `phi=0.007` |
+| `04-exp2-ctd/` | CTD bridge / binder 与 compaction | ✅ 完成；implicit/explicit 两线、主批次与统一分析均完成 |
+| `10-open-chain-condensin-II/` | 相对更细但仍属 coarse-grained 的 open-chain human CII extrusion prototype | 🚧 tests `207 passed + 30 subtests`；Phase 0 software gate 通过、CUDA gate 待 real device；Phase 1 已跑 3×2000-block WLC convergence replicas，但时标未收敛；coupled pilot 未启动 |
+| `05-exp3-conformation/` | 固定控制量下的 geometry/conformation 对照 | 待推进 |
+| `08-analysis/` | 跨步骤集成、主模型冻结与 residual analysis | 待推进 |
+| `06-exp4-mutants/` | mutant/control、恒力与去蛋白 prospective validation | 待推进 |
+| `07-H2-rule/` | geometry-selective passage rule | 条件性待命；仅系统性残差触发 |
+| `09-result/` | 最终图表与报告 | 待推进 |
 
-步骤 04 同时维护两条模型线：
+步骤 04 保留两条互为对照的模型线：
 
-- `CDT-implicit-spring-line/`：用动态 harmonic springs 表示 bridge。
-- `CDT-explicit-particles-line/`：用可扩散 protein beads 表示显式桥联粒子。
+- `CDT-implicit-spring-line/`：driver-managed dynamic harmonic restraints；
+- `CDT-explicit-particles-line/`：可扩散 Brackley-style explicit binder particles。
 
-## 目录结构
+同口径分析显示 explicit line 保留了可解析的 concentration crossover，implicit line 当前参数区间
+较快饱和；两者都保留，不能把 control axis 的数值直接互换。
 
-```text
-TopoLock/
-├── 01-baseline-repro/ ... 09-result/   分阶段任务与结果
-├── lib/topolock/                       共享模拟与分析库
-├── lib/tests/                          纯计算自检
-├── forcefield/                         LAMMPS force field
-├── tools/                              环境、依赖与 portability 工具
-├── external/                           第三方代码，不进入 Git
-├── docs/                               模型与代码说明
-└── TopoLock-Projecr-Plan.md             科学计划与实验规格
+## WT / EQ 的模型边界
+
+`03-H1-density/` 的 `sphere_radius` / `phi` 是已经完成的 **Level-1 legacy proxy**，用于证明
+conformational ensemble 可跨越拓扑阈值，不再作为集成主模型中 WT/EQ 的机制表示。
+
+集成主模型以 condensin motor activity 区分两者：
+
+- WT：active loop extrusion；
+- EQ：frozen / zero-speed motor，并保留与 WT 相同的被动 clamp 对照语义。
+
+这样 WT/EQ 差异来自 active contour feeding，而不是事后为两组指定不同的 spherical confinement。
+
+## 两条计算工作线
+
+- `01–07` 是现有 LAMMPS Level-1 工作线；阶段路径由 `topolock.paths.STAGE_DIRS` 与
+  `tools/common.sh` 管理。
+- `10-open-chain-condensin-II/` 是独立的 OpenMM + polychrom、相对现有模型分辨率更细但仍属 coarse-grained 的 open-chain
+  prototype，拥有自己的 phase、environment、CLI/test 与 output contract，**不加入**现有
+  LAMMPS `STAGE_DIRS`，也不要求修改 `paths.py` / `common.sh`。
+- 原计划的 coarse Level 2（`0.2–1 kbp/bead`）仍是未来扩展；它与 10 的
+  `5–20 bp/bead` prototype 不是同一尺度，也不能互相冒充。
+
+## 步骤 10：新环境与使用方法
+
+步骤 10 使用独立 Miniforge environment `topolock-polychrom`（Python 3.12、OpenMM 8.5.2、
+polychrom commit `1e9ac0f7955c1158b86c98367869ffabe2a04938`），不复用 LAMMPS 环境：
+
+```bash
+cd 10-open-chain-condensin-II
+~/miniforge3/bin/conda run -n topolock-polychrom python -m pytest -q
+~/miniforge3/bin/conda run -n topolock-polychrom condensin-ii \
+  calibrate-polymer --config 02-open-chain-polymer-calibration/infile/calibration.yaml --dry-run
+~/miniforge3/bin/conda run -n topolock-polychrom condensin-ii \
+  coupled-dry-run --config 04-coupled-pilot/infile/coupled_pilot.yaml
 ```
 
-模拟步骤通常包含 `infile/`、`script/`、`analysis/` 和 `outfile/`。代码中的阶段路径统一由
-`topolock.paths` 和 `tools/common.sh` 提供，不应写死项目绝对路径。
+正式 convergence runs 合计 6000 blocks，0 crossing/0 bond-limit violation，但
+`Q1–Q3/Rg` 跨窗口与跨副本未收敛，故 `selected_tau_blocks=null`，Phase 1 未通过且没有启动
+GPU coupled MD。详见 `10-open-chain-condensin-II/README.md` 与
+`02-open-chain-polymer-calibration/analysis/G00-C0-wlc-convergence-audit-r1.json`。
+Phase 1 已支持 verified exact checkpoint/resume，续跑强制写新 child directory，父 run 不变。
 
 ## 快速检查
 
@@ -73,22 +113,10 @@ bash tools/check_portability.sh
 "${LAMMPS_PY}" lib/tests/test_brackley.py
 ```
 
-各阶段的运行命令、参数和分析入口记录在对应目录的 `README.md` 与 `plan.md` 中。
-
-## 输出与复现
-
-- 每个 run 在 `outfile/<batch>/<tag>/` 下保存 `spec.json`、trajectory、topo log 和 checkpoint。
-- `spec.json` 记录参数、seed 和运行环境；长任务支持 `--resume`。
-- trajectory、restart、logs 和第三方源码不进入 Git；轻量 `report.md`、代码与配置进入 Git。
-- 提交大量 CPU/GPU 任务前，应先报告命令、副本数、并发、内存和预计墙钟。
-
-## 模型边界
-
-- 当前模型是约 7.35 kbp 的闭环 DNA；实验使用线性 λDNA。
-- 模型没有显式 condensin motor；confinement 或 CTD bridge 只表示压实结果或局部机制。
-- 链的 persistence length 低于真实 dsDNA，因此 `phi` 与实验 lump 尺寸之间尚不能直接定量映射。
-- H2 geometry-selective rule 与开链多闭合判型不在当前第一阶段范围内。
+各阶段的参数、运行命令和验收入口以对应目录的 `README.md` / `plan.md` 为准。长任务必须保存
+config、seed、software/git provenance 与 checkpoint；提交大量 CPU/GPU 任务前，先报告资源、
+并发和预计墙钟。
 
 更详细的信息见 [`TopoLock-Projecr-Plan.md`](TopoLock-Projecr-Plan.md)、
-[`docs/00-README.md`](docs/00-README.md) 和
-[`docs/07-与设计文档的出入.md`](docs/07-与设计文档的出入.md)。
+[`目录与命名约定.md`](目录与命名约定.md)、[`docs/00-README.md`](docs/00-README.md) 和
+[`10-open-chain-condensin-II/plan.md`](10-open-chain-condensin-II/plan.md)。

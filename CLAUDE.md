@@ -11,9 +11,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 粗粒化 MD + 拓扑蒙特卡洛，解释 *Nat Commun* 16:7239 (2025)：condensin I 与
 topoisomerase IIα 协同在 DNA 上形成抗蛋白酶的 "lump"。
 
-**当前进度：01 已通过（2026-08-11）；03 的代码 2026-08-12 全部写完并经审查，首个生产批次
-在跑。02/04 暂缓，05/06 仍空。** 8 个库模块**全部可用**（`observables` / `build_ring`
-已不再是 stub）。任何"跑一下试试"的请求，先查下面的状态表。
+**当前进度：01、03、04 均已完成。** 04 的 implicit-spring / explicit-particles 两条模型线、
+主批次、统一分析和正式报告均已完成。02 暂缓。10 已完成独立 environment lock、核心
+package/CLI、Phase 0 CPU/software sub-gates 与 Phase 2 motor/test 基线（`164 passed + 30 subtests`）；
+Phase 1 scientific calibration、real-device CUDA smoke 与 Phase 3 coupled pilot 尚未验收。
+05/06/07/08/09 按新路线待推进。
+
+```text
+01 → 03 → 04 → 10 → 05 → 08 → 06 → [仅有系统性残差时启动 07] → 09
+```
+
+10 接近完成的是软件主体，不得写成 extrusion scientific simulation 已完成。06 还必须包含
+constant-force 与 protein-removal predictions；07 是 residual-triggered fallback，不是默认必跑。
 
 三份文档各管一摊，**别互相替代**：
 
@@ -23,6 +32,8 @@ topoisomerase IIα 协同在 DNA 上形成抗蛋白酶的 "lump"。
 | `README.md` | 流水线全景 + 目录约定 | 认路 |
 | `docs/00-README.md` | 代码讲解（8 篇） | 要动某个模块之前 |
 | `01-baseline-repro/plan.md` | 步骤 01 的完整交接文档 | 要推进步骤 01 时，读这一份就够 |
+| `04-exp2-ctd/outfile/report.md` | 04 两条模型线的主批次与统一分析 | 引用 CTD 结果之前 |
+| `10-open-chain-condensin-II/{README.md,plan.md,AGENTS.md}` | 独立 open-chain prototype 的范围、phase gates 与工程约束 | 推进 10 之前必须读 |
 
 **`docs/07-与设计文档的出入.md` 是重要的对账文件**：调研推翻了计划文档里的若干说法
 （下面"外部依赖"一节列了最要紧的三条）。写代码时以 07 为准，不是以计划文档为准。
@@ -35,15 +46,19 @@ source tools/common.sh            # 所有 bash 入口的第一行。设 PYTHONP
 bash tools/setup_external.sh      # 拉 external/ 两个仓库 + 编译 KymoKnot（单核几秒）
 bash tools/check_portability.sh   # 可移植性 + 目录结构 + 阶段表三方一致性自检。改完代码必跑
 
-"${LAMMPS_PY}"   lib/tests/test_passage.py     # 几何自检，纯 numpy，25/25，几秒
+"${LAMMPS_PY}"   lib/tests/test_passage.py     # 几何自检，纯 numpy，64/64，几秒
+"${LAMMPS_PY}"   lib/tests/test_ctd.py         # CTD，30/30
+"${ANALYSIS_PY}" lib/tests/test_observables.py # observables，51/51
+"${ANALYSIS_PY}" lib/tests/test_kmt.py         # KMT，29/29
+"${LAMMPS_PY}"   lib/tests/test_brackley.py    # explicit binder，56/56
 "${ANALYSIS_PY}" <分析脚本>                     # 分析一律走这个环境（lammps 环境没有 scipy/matplotlib）
 
 # 判型的双实现交叉验证。KymoKnot 侧直接读已有的 knot_series.tsv 不重算，零 CPU 成本
 "${ANALYSIS_PY}" 01-baseline-repro/analysis/knot_crosscheck.py <批次名>
 ```
 
-`test_passage.py` 是**手写的断言脚本，不是 pytest**——直接 `python` 跑，全过打印
-`25/25`。要单独跑某一项就在文件里找对应函数直接调。目前只有这一个测试文件。
+`lib/tests/` 的五个文件都是**手写断言脚本，不是 pytest**；直接用上面的对应 Python
+environment 运行。2026-08-23 基线依次为 `64/64`、`30/30`、`51/51`、`29/29`、`56/56`。
 
 **两个 conda 环境的分工**（`common.sh` 里可用 `TOPOLOCK_LAMMPS_ENV` / `TOPOLOCK_ANALYSIS_ENV` 覆盖）：
 
@@ -73,8 +88,13 @@ exp3_conformation → 05-exp3-conformation  exp4_mutants   → 06-exp4-mutants
 h2_rule        → 07-H2-rule
 ```
 
-`08-analysis/` 和 `09-result/` **不是模拟步骤**（没有副本、没有 `infile/`），不进阶段表，
+`08-analysis/` 和 `09-result/` **不是 LAMMPS 模拟步骤**，不进阶段表，
 在 `paths.py` 里各有独立常量（`CROSS_ANALYSIS_DIR` / `RESULT_DIR`）。
+
+`10-open-chain-condensin-II/` 也不进阶段表，但原因不同：它是独立 OpenMM + polychrom
+fine-grained open-chain prototype，有自己的 phase、environment、CLI/test 与 output contract。
+不要为 10 修改 `paths.py` / `tools/common.sh`，也不要把它与未来 `0.2–1 kbp/bead` coarse
+Level 2 混称。
 
 01–03 内部是 `infile / script / outfile / analysis` 四件套。04 因同时保留两种 CTD
 模型，在 `CDT-implicit-spring-line/` 与 `CDT-explicit-particles-line/` 下各自再放一套
@@ -137,13 +157,12 @@ style，而步骤 02 的 Brackley Model 1 扭转项**就是两个 dihedral harmo
 步骤 01 的三个脚本都已跑通：`script/run_baseline_repro.py`（510）、
 `analysis/knot_decay.py`（301）、`analysis/check_artifacts.py`（327）。
 
-步骤 03 的四个脚本已写完并经 subagent 审查：`infile/h1_density.yaml`、
-`script/run_h1_density.py`、`analysis/check_artifacts.py`、`analysis/btopo_vs_density.py`。
-步骤 04 已分为 `CDT-implicit-spring-line/` 与 `CDT-explicit-particles-line/`，两线均已
-跑通 pilot 和分析；入口分别是
+步骤 03 的生产扫描与分析已完成；对称规则下 `B_topo(φ)` 单调上升并在 `φ≈0.007` 变号。
+步骤 04 已分为 `CDT-implicit-spring-line/` 与 `CDT-explicit-particles-line/`，两线的
+pilot、主批次和统一分析均已完成；入口分别是
 `04-exp2-ctd/CDT-implicit-spring-line/script/run_exp2_ctd.py` 与
 `04-exp2-ctd/CDT-explicit-particles-line/script/run_brackley.py`。
-**02 / 05 / 06 的 `script/` 仍空**（02 暂缓）。
+详见 `04-exp2-ctd/outfile/report.md`。02 暂缓；05/06/07/08/09 按当前路线待推进。
 
 `driver.py` 为 03 新增的三个能力（01 取默认值时行为**逐字不变**）：
 `passage_every`（进程内穿越检测，只写事件不写轨迹）、`topo_enabled`（无 topo 段对照跑）、
@@ -166,37 +185,36 @@ style，而步骤 02 的 Brackley Model 1 扭转项**就是两个 dihedral harmo
   （见 [`docs/07`](docs/07-与设计文档的出入.md) C4）：底物两端各只挂**一个** biotin，
   单点锚定可自由旋转，**存不住超螺旋**；论文把 WT/EQ 差异归因于 **lump 尺寸**，
   并明说未观察到手性偏好。
-  **WT/EQ 改用压实程度建模**（EQ = 更小的 lump = 更松的 confinement），
-  这正好落在 `03-H1-density/` 的扫描维度上，不需要扭转。
+  `03-H1-density/` 用 confinement 表示 WT/EQ 尺寸差只是已完成的 **Level-1 legacy proxy**。
+  集成主模型改为 **WT = active extrusion；EQ = frozen / zero-speed motor**，让 lump 尺寸和
+  局部密度成为输出，而不是预先指定的球形 confinement。
   扭转本身将来仍要做（它改变构象系综与 juxtaposition 几何），但**理由要换，且不是现在**。
-- **CTD 只能建成显式动态桥联（模型 B），价数上限 1–2 对接触。** 不用弥散平均场吸引
-  （原模型 A 已删）——每个 lump 通常只含单个 topo IIα 二聚体，维持不了弥散吸引场。
+- **CTD 不用弥散 DNA–DNA 平均场吸引（原模型 A 已删）。** 04 已完成两条可审计模型线：
+  driver-managed implicit springs 是机制/工程对照；Brackley-style explicit particles 提供
+  concentration axis，是后续主解释线。explicit particles 目前仍是 generic isotropic binders，
+  未与 catalytic core tether 成完整 topo IIα，不能把 `N_prot` 直接换算成实验浓度。
 - **lump 的 20 分钟持久性来自结这个拓扑锁，不来自桥联能量阱。** 靠调深 ε_CTD 维持结构的
   实现都跑偏了。ΔCTD 突变体实现为 τ_res↓、ε_CTD→0，**不是 k_pass=0**。
 - **拉伸用恒力，不是固定端点距离**（2.6）。基准 0.07±0.02 pN，高值 1.2±0.33 pN。
 - **超螺旋符号需要核对，不能照搬。** ΔLk ≈ −0.6/step 测的是单步瞬时扭转，与 condensin
   净正超螺旋的经典结论不是同一测量语境。
-- **开链结型判定必须跨至少三种闭合方案交叉验证**，结核定位用 bottom-up 而非 top-down
+- **一旦对开链作 topology claim，结型判定必须跨至少三种闭合方案交叉验证**，结核定位用 bottom-up 而非 top-down
   （八节）。⚠️ 但 KymoKnot 的 CLI **只暴露了最小干扰闭合一种**（`-c` 被解析了但分派代码
-  是注释掉的），三闭合交叉验证用 CLI 做不到。当前阶段全用 ring，不受影响；做开链之前要
-  先解决这件事。
+  是注释掉的），三闭合交叉验证用 CLI 做不到。10 v0 是 extrusion-only，不作 topology claim；
+  进入未来 TopoLock coupling 前必须解决。
 
 ## 强制的对照结构
 
-- **穿越规则分两组跑**（2.4 节末）：对称组（规则一 `P_pass = p_0`）配 H1/H3；几何选择组
-  （规则二/三/四）配 H2。只跑一组看到打结就下结论是无效的。
-- **实验 1 必须用对称规则**（三节）。这样测出的 `B_topo = P_create − P_remove > 0` 才能
-  干净地归因于构象系综统计，而非规则自带偏好。
-- **1/80 拓扑简化因子是几何选择组（H2）的自检基准**（*Science* 277:690, 1997）。
-  ⚠️ **不要拿它卡步骤 01–04 的验收**——对称软核规则原则上产生不了持续的方向性简化。
+- **主路线先用 symmetric passage rule。** 03/04/05/08 不得预置角度、手性或 hooked-
+  juxtaposition 偏好；这样 geometry/CTD/extrusion 的作用才可归因。
+- `03-H1-density/` 内部必须保留 passage-off 对照：应检出 0 次 passage，此时 `B_topo`
+  是 `nan`，不是 0。这是 detector false-positive 自检。
+- **H2 不是并行必跑臂。** 只有 10+05+08 的 symmetric model 冻结、且 06 的 mutant、
+  constant-force、protein-removal held-out validation 完成后，仍留下跨副本稳定、方向一致且
+  不能由 density/geometry/CTD 解释的 residual，才启动 07 的 geometry-selective rules。
+- `1/80` topology simplification factor 只用于 07 启动后的 H2 self-check，不能卡 01–06。
 
-四个假说：H1 密度驱动 / H2 几何选择（topo II 自带 hooked juxtaposition 偏好）/
-H3 扭转驱动 / H4 组合。判读在 `08-analysis/` 做。
-
-> 🔴 **2026-08-12 起，H3 和 H4 暂缓**（见上一节撤销的那条约定与 `docs/07` C4）。
-> 当前阶段只推 **H1**。原来"密度组 vs 扭转组并排判读"的对照结构随之暂停——
-> 但 `03-H1-density/` 内部**必须保留无 topo 段的对照跑**（`B_topo` 必须为 0），
-> 那是检测器假阳性的自检，跟 H1/H3 的对照是两回事，不能一起砍掉。
+H3/H4 与 active supercoiling 路线已经撤销；它们只可出现在明确标为历史的对账记录里。
 
 ## 外部依赖：只读复用
 
@@ -281,12 +299,12 @@ Alexander 等价的不同结型）。手性仍然只能用结区平均 writhe �
 > 🔴 **2026-08-12 修订：第一阶段不做超螺旋。** 下面是修订后的范围，
 > 原文档九节那条（"可扭转链力场 → … → slip-link + ΔLk 注入"）已作废。
 
-**第一阶段做**：无扭转闭环 + 球形 confinement 扫描 → 对称规则 passage →
-穿越事件检测 → `B_topo = P_create − P_remove` → 与实验硬指标对照。
-即 `01`（已完成）→ `03-H1-density/`。
+**已完成**：`01 → 03 → 04`，分别给出 baseline、Level-1 density threshold 与 CTD 两线结果。
 
-**WT vs EQ 用压实程度建模，不用扭转**：论文测到 EQ 形成**更小的 lump**，
-所以 EQ = 更松的 confinement（更大的 R）、WT = 更紧。这落在 03 已有的扫描维度上。
+**当前主线**：`10 → 05 → 08 → 06 → 条件性 07 → 09`。10 v0 只做 extrusion，不含
+TopoII/knot/CTD/twist；05 提取 static/dynamic geometry；08 用 local `ν_pass` 接口并显式维护
+global topology；06 做机制性 mutant matrix、constant-force 和 protein-removal predictions。
+WT/EQ 主实现是 active 与 frozen/zero-speed motor；03 的 confinement 仅保留 legacy control。
 
 **暂缓**：可扭转链力场（`02-twist-calibration/`）。ΔLk 注入那一步已删除。
 两个目录的代码和 plan 都保留，`02/plan.md` 的技术修正仍然有效，将来重启直接用。

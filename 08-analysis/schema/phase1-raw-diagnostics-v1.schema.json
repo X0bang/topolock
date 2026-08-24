@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:topolock:stage10:phase1-raw-diagnostics:v1",
+  "title": "Stage-10 Phase-1 raw diagnostic aggregates v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "config_sha256", "records"],
+  "properties": {
+    "$schema": {"const": "urn:topolock:stage10:phase1-raw-diagnostics:v1"},
+    "config_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "records": {
+      "type": "array", "minItems": 3,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["replica_id", "observed_chain_time_blocks", "crossing_count", "bond_limit_violation_intervals", "ccd_checked_intervals"],
+        "properties": {
+          "replica_id": {"type": "string", "minLength": 1},
+          "observed_chain_time_blocks": {"type": "integer", "minimum": 1},
+          "crossing_count": {"const": 0},
+          "bond_limit_violation_intervals": {"const": 0},
+          "ccd_checked_intervals": {"type": "integer", "minimum": 1}
+        }
+      }
+    }
+  }
+}

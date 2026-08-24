@@ -1,0 +1,12 @@
+.coverage
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+
+# Generated environment locks and reports are recreated by Phase 0.
+01-environment-api-smoke-test/outfile/*
+!01-environment-api-smoke-test/outfile/.gitkeep
