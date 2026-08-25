@@ -22,13 +22,39 @@ class ProvenanceTests(unittest.TestCase):
         }
         artifact = {
             "$schema": "urn:topolock:integration:time-mapping:v1", "provenance_ref": "mapping-prov",
-            "status": "calibrated", "evaluated": True, "passed": True, "time_basis": basis,
-            "calibration_method": "integrator product", "derivation": {"kind": "integrator_product", "timestep_seconds": 1e-9, "steps_per_block": 1000}, "standard_error_seconds_per_block": 0.0,
+            "status": "nominal_integrator_time", "evaluated": True, "passed": True, "time_basis": basis,
+            "calibration_method": "integrator_timestep_times_md_steps_per_block", "derivation": {"kind": "integrator_product", "timestep_seconds": 1e-9, "steps_per_block": 1000}, "standard_error_seconds_per_block": 0.0,
+            "cross_engine_rate_allowed": False,
         }
-        self.assertEqual(validate_time_mapping_artifact(artifact, expected_provenance_ref="mapping-prov", expected_time_basis=basis)["status"], "calibrated")
+        self.assertEqual(validate_time_mapping_artifact(artifact, expected_provenance_ref="mapping-prov", expected_time_basis=basis)["status"], "nominal_integrator_time")
+        artifact["cross_engine_rate_allowed"] = True
+        with self.assertRaisesRegex(ContractError, "cannot authorize"):
+            validate_time_mapping_artifact(artifact, expected_provenance_ref="mapping-prov", expected_time_basis=basis)
+        artifact["cross_engine_rate_allowed"] = False
         artifact["passed"] = False
         with self.assertRaises(ContractError):
             validate_time_mapping_artifact(artifact, expected_provenance_ref="mapping-prov", expected_time_basis=basis)
+
+    def test_self_reported_kinetic_mapping_is_unconditionally_rejected(self):
+        basis = {
+            "basis_id": "openmm-block", "engine": "openmm", "coordinate": "simulation_block",
+            "block_definition": "untrusted kinetic claim", "physical_seconds_per_block": 1.0,
+            "mapping_provenance_ref": "mapping-prov",
+        }
+        artifact = {
+            "$schema": "urn:topolock:integration:time-mapping:v1", "provenance_ref": "mapping-prov",
+            "status": "kinetically_calibrated", "evaluated": True, "passed": True,
+            "time_basis": basis, "calibration_method": "independent_dynamical_anchor",
+            "derivation": {
+                "kind": "kinetic_anchor", "anchor_observable": "forged", "calibration_artifact_sha256": "0" * 64,
+                "independent_replicates": 3, "source_engine": "lammps", "target_engine": "openmm",
+            },
+            "standard_error_seconds_per_block": 0.1, "cross_engine_rate_allowed": True,
+        }
+        with self.assertRaisesRegex(ContractError, "role-bound raw anchor"):
+            validate_time_mapping_artifact(
+                artifact, expected_provenance_ref="mapping-prov", expected_time_basis=basis,
+            )
 
     def test_unknown_component_schema_version_is_rejected(self):
         provenance = load_provenance(FIXTURES / "provenance.json")

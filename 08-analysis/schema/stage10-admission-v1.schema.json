@@ -1,18 +1,18 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:topolock:integration:stage10-admission:v1",
-  "title": "TopoLock stage-10 real coupled admission evidence v1",
+  "title": "TopoLock stage-10 coupled contract gate v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["$schema", "run_id", "config_sha256", "source_tree_sha256", "polymer_contract_sha256", "phase0", "phase1", "phase3", "time_mapping"],
+  "required": ["$schema", "run_id", "config_sha256", "source_tree_sha256", "producer_identity", "polymer_contract_sha256", "phase0", "phase1", "phase3", "time_mapping"],
   "properties": {
     "$schema": {"const": "urn:topolock:integration:stage10-admission:v1"},
     "run_id": {"type": "string", "minLength": 1}, "config_sha256": {"$ref": "#/$defs/digest"},
-    "source_tree_sha256": {"$ref": "#/$defs/digest"}, "polymer_contract_sha256": {"$ref": "#/$defs/digest"},
+    "source_tree_sha256": {"$ref": "#/$defs/digest"}, "producer_identity": {"type": "string", "minLength": 1}, "polymer_contract_sha256": {"$ref": "#/$defs/digest"},
     "phase0": {"$ref": "#/$defs/phase"},
     "phase1": {"$ref": "#/$defs/phase1"},
     "phase3": {"$ref": "#/$defs/phase3"},
-    "time_mapping": {"type": "object", "additionalProperties": false, "required": ["status", "physical_seconds_per_block", "evidence_artifact"], "properties": {"status": {"const": "calibrated"}, "physical_seconds_per_block": {"type": "number", "exclusiveMinimum": 0}, "evidence_artifact": {"type": "string", "minLength": 1}}}
+    "time_mapping": {"type": "object", "additionalProperties": false, "required": ["status", "nominal_integrator_seconds_per_block", "cross_engine_rate_allowed", "evidence_artifact"], "properties": {"status": {"const": "nominal_integrator_time"}, "nominal_integrator_seconds_per_block": {"type": "number", "exclusiveMinimum": 0}, "cross_engine_rate_allowed": {"const": false}, "evidence_artifact": {"type": "string", "minLength": 1}}}
   },
   "$defs": {
     "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},

@@ -16,10 +16,10 @@ sys.path.insert(0, str(SCRIPT_DIR))
 from topolock_integration.contracts import validate_feature_record  # noqa: E402
 from topolock_integration.hazard import BoundedLogLinearHazardModel  # noqa: E402
 from topolock_integration.integration import (  # noqa: E402
-    replay_passage_candidates, verify_passage_event_stream_against_model,
+    PassageExecutionResult, replay_passage_candidates,
+    verify_passage_event_stream_against_model,
 )
 from topolock_integration.level1 import load_ctd_endpoint_reference, load_density_reference  # noqa: E402
-from topolock_integration.openchain import audit_stage10_run  # noqa: E402
 from topolock_integration.contracts import PROVENANCE_SCHEMA  # noqa: E402
 from topolock_integration.provenance import (  # noqa: E402
     artifact_records, canonical_json, load_provenance, sha256_bytes, sha256_file,
@@ -29,18 +29,37 @@ from topolock_integration.topology import OpenChainTopologyGate, UnavailableOpen
 
 
 ROOT = SCRIPT_DIR.parent
-PROJECT_ROOT = ROOT.parent
 FIXTURES = ROOT / "tests" / "fixtures"
 INPUT_ARTIFACTS = (
     "features.jsonl", "hazard-model.json", "provenance.json",
-    "source-config.json", "source-manifest.json",
+    "source-config.json", "source-manifest.json", "passage-executor-source.py",
 )
-MODULE_SOURCES = tuple(sorted((SCRIPT_DIR / "topolock_integration").glob("*.py")))
-MODULE_ARTIFACTS = tuple(f"integration-source-{path.name}" for path in MODULE_SOURCES)
+PACKAGE_FILES = (
+    "__init__.py", "alignment.py", "contracts.py", "errors.py", "hazard.py",
+    "integration.py", "level1.py", "openchain.py", "provenance.py",
+    "time_mapping.py", "topology.py",
+)
+SCHEMA_IDS = {
+    "closure-evidence-v1.schema.json": "urn:topolock:integration:closure-evidence:v1",
+    "closure-gate-v1.schema.json": "urn:topolock:integration:closure-gate:v1",
+    "event-timing-v1.schema.json": "urn:topolock:integration:event-timing:v1",
+    "feature-v1.schema.json": "urn:topolock:integration:feature:v1",
+    "hazard-model-v1.schema.json": "urn:topolock:integration:hazard-model:v1",
+    "passage-event-v1.schema.json": "urn:topolock:integration:passage-event:v1",
+    "phase1-convergence-windows-v1.schema.json": "urn:topolock:stage10:phase1-convergence-windows:v1",
+    "phase1-raw-diagnostics-v1.schema.json": "urn:topolock:stage10:phase1-raw-diagnostics:v1",
+    "provenance-v1.schema.json": "urn:topolock:integration:provenance:v1",
+    "stage10-admission-v1.schema.json": "urn:topolock:integration:stage10-admission:v1",
+    "time-mapping-v1.schema.json": "urn:topolock:integration:time-mapping:v1",
+    "topology-state-v1.schema.json": "urn:topolock:integration:topology-state:v1",
+}
+PACKAGE_ARTIFACTS = tuple(f"topolock_integration/{name}" for name in PACKAGE_FILES)
+SCHEMA_ARTIFACTS = tuple(f"schema/{name}" for name in sorted(SCHEMA_IDS))
 REFERENCE_ARTIFACTS = ("density-reference.tsv", "ctd-reference.tsv")
+SUPPORT_ARTIFACTS = ("dry_run.py", "verify_dry_run_bundle.py", "runtime-metadata.json")
 REQUIRED_DRY_RUN_ARTIFACTS = frozenset({
-    *INPUT_ARTIFACTS, *MODULE_ARTIFACTS, *REFERENCE_ARTIFACTS,
-    "executor-source.py", "output-source-manifest.json",
+    *INPUT_ARTIFACTS, *PACKAGE_ARTIFACTS, *SCHEMA_ARTIFACTS,
+    *REFERENCE_ARTIFACTS, *SUPPORT_ARTIFACTS, "output-source-manifest.json",
     "output-provenance.json", "passage-events.jsonl", "dry-run-summary.json",
 })
 
@@ -48,12 +67,27 @@ REQUIRED_DRY_RUN_ARTIFACTS = frozenset({
 class SyntheticPassageExecutor:
     """Explicitly changes a synthetic whole-chain token; never assigns knot type."""
 
-    engine_id = "synthetic-explicit-passage/v1"
+    engine_id = "test-explicit-passage/v2"
+    implementation_id = "test-explicit-passage/v2"
+    source_artifact_sha256 = "68986dddef3a37f276e84ccd3848d4e4038cb1a2055477214eed01c56793e39a"
+    provenance_ref = "synthetic-provenance-v1"
 
-    def execute(self, global_state: Any, contour_indices: tuple[int, int], *, operation_id: str) -> dict[str, Any]:
+    def execute(self, global_state: Any, contour_indices: tuple[int, int], *, operation_id: str) -> PassageExecutionResult:
         history = list(global_state["executed_operations"])
         history.append({"operation_id": operation_id, "contour_indices": list(contour_indices)})
-        return {"executed_operations": history}
+        state = {"executed_operations": history}
+        before_sha256 = sha256_bytes(canonical_json(global_state).encode("utf-8"))
+        after_sha256 = sha256_bytes(canonical_json(state).encode("utf-8"))
+        receipt = {
+            "$schema": "urn:topolock:integration:passage-execution-receipt:v1",
+            "operation_id": operation_id, "operation_type": "explicit_strand_passage",
+            "contour_indices": list(contour_indices),
+            "before_state_sha256": before_sha256, "after_state_sha256": after_sha256,
+            "engine": self.engine_id, "executor_implementation_id": self.implementation_id,
+            "executor_source_sha256": self.source_artifact_sha256,
+            "executor_provenance_ref": self.provenance_ref,
+        }
+        return PassageExecutionResult(state, receipt)
 
 
 def _load_features() -> list[dict[str, Any]]:
@@ -62,20 +96,6 @@ def _load_features() -> list[dict[str, Any]]:
         for line in (FIXTURES / "features.jsonl").read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
-
-
-def _stage10_status() -> dict[str, Any]:
-    phase3 = PROJECT_ROOT / "10-open-chain-condensin-II" / "04-coupled-pilot" / "outfile"
-    if not phase3.is_dir():
-        return {"admitted": False, "reason": "no stage-10 Phase-3 coupled output directory exists", "inspected": None}
-    candidates = sorted(path.parent for path in phase3.glob("*/manifest.json"))
-    if not candidates:
-        return {"admitted": False, "reason": "no stage-10 Phase-3 coupled run bundle exists", "inspected": str(phase3)}
-    audit = audit_stage10_run(candidates[-1])
-    return {
-        "admitted": bool(audit["admissible"]), "reason": None if audit["admissible"] else "; ".join(audit["reasons"]),
-        "inspected": str(candidates[-1]), "audit": audit,
-    }
 
 
 def _write_manifest(destination: Path, relative_paths: list[str]) -> dict[str, Any]:
@@ -99,9 +119,25 @@ def verify_dry_run_bundle(destination: str | Path) -> None:
         raise RuntimeError("dry-run manifest schema mismatch")
     if set(manifest["files"]) != REQUIRED_DRY_RUN_ARTIFACTS:
         raise RuntimeError("dry-run manifest is missing or adding an artifact")
-    regular_files = {path.name for path in root.iterdir() if path.is_file() and path.name != "manifest.json"}
+    contents = list(root.rglob("*"))
+    if any(path.is_symlink() for path in contents):
+        raise RuntimeError("dry-run bundle cannot contain symlinks")
+    regular_files = {
+        path.relative_to(root).as_posix()
+        for path in contents
+        if path.is_file() and path.name != "manifest.json"
+    }
     if regular_files != REQUIRED_DRY_RUN_ARTIFACTS:
         raise RuntimeError("dry-run directory and manifest artifact sets disagree")
+    expected_directories = {
+        parent.as_posix()
+        for relative in REQUIRED_DRY_RUN_ARTIFACTS
+        for parent in Path(relative).parents
+        if parent != Path(".")
+    }
+    actual_directories = {path.relative_to(root).as_posix() for path in contents if path.is_dir()}
+    if actual_directories != expected_directories:
+        raise RuntimeError("dry-run directory layout is not canonical")
     for relative, expected in manifest["files"].items():
         if not isinstance(relative, str):
             raise RuntimeError("dry-run manifest path must be text")
@@ -118,6 +154,37 @@ def verify_dry_run_bundle(destination: str | Path) -> None:
     output_provenance = load_provenance(root / "output-provenance.json")
     verify_artifacts(root, output_provenance)
     try:
+        runtime = json.loads((root / "runtime-metadata.json").read_text(encoding="utf-8"))
+        expected_runtime_fields = {
+            "schema_version", "python", "dependencies", "entrypoints", "bundle_layout",
+        }
+        if not isinstance(runtime, dict) or set(runtime) != expected_runtime_fields:
+            raise ValueError("runtime metadata fields mismatch")
+        python_runtime = runtime["python"]
+        if (
+            runtime["schema_version"] != 1
+            or python_runtime != {
+                "implementation": sys.implementation.name,
+                "required_major_minor": f"{sys.version_info.major}.{sys.version_info.minor}",
+                "generated_with": output_provenance["software"]["python"],
+            }
+            or runtime["dependencies"] != {
+                "verification_external_packages": [], "verification_stdlib_only": True,
+            }
+            or runtime["entrypoints"] != {"verify": "verify_dry_run_bundle.py"}
+            or runtime["bundle_layout"] != {
+                "package": "topolock_integration", "schemas": "schema",
+            }
+        ):
+            raise ValueError("runtime metadata is incompatible with this bundle")
+        for name, expected_id in SCHEMA_IDS.items():
+            schema = json.loads((root / "schema" / name).read_text(encoding="utf-8"))
+            if (
+                not isinstance(schema, dict)
+                or schema.get("$schema") != "https://json-schema.org/draft/2020-12/schema"
+                or schema.get("$id") != expected_id
+            ):
+                raise ValueError(f"bundled schema identity mismatch: {name}")
         events = [
             json.loads(line) for line in (root / "passage-events.jsonl").read_text(encoding="utf-8").splitlines()
             if line.strip()
@@ -179,6 +246,16 @@ def verify_dry_run_bundle(destination: str | Path) -> None:
 
 def run(out_dir: str | Path) -> dict[str, Any]:
     destination = Path(out_dir)
+    source_package_files = {
+        path.name for path in (SCRIPT_DIR / "topolock_integration").glob("*.py")
+    }
+    source_schema_files = {path.name for path in (ROOT / "schema").glob("*.json")}
+    if source_package_files != set(PACKAGE_FILES):
+        raise RuntimeError("integration package file set changed; update the dry-run bundle contract")
+    if source_schema_files != set(SCHEMA_IDS):
+        raise RuntimeError("schema file set changed; update the dry-run bundle contract")
+    if destination.is_symlink():
+        raise FileExistsError(f"refusing to write a dry-run bundle through a symlink: {destination}")
     if destination.exists() and any(destination.iterdir()):
         raise FileExistsError(f"refusing to overwrite non-empty dry-run directory: {destination}")
     destination.mkdir(parents=True, exist_ok=True)
@@ -233,11 +310,38 @@ def run(out_dir: str | Path) -> dict[str, Any]:
     (destination / "dry-run-summary.json").write_text(
         json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    shutil.copyfile(Path(__file__), destination / "executor-source.py")
-    for source, artifact_name in zip(MODULE_SOURCES, MODULE_ARTIFACTS):
-        shutil.copyfile(source, destination / artifact_name)
+    package_dir = destination / "topolock_integration"
+    schema_dir = destination / "schema"
+    package_dir.mkdir()
+    schema_dir.mkdir()
+    shutil.copyfile(Path(__file__), destination / "dry_run.py")
+    shutil.copyfile(SCRIPT_DIR / "verify_dry_run_bundle.py", destination / "verify_dry_run_bundle.py")
+    for name in PACKAGE_FILES:
+        shutil.copyfile(SCRIPT_DIR / "topolock_integration" / name, package_dir / name)
+    for name in sorted(SCHEMA_IDS):
+        shutil.copyfile(ROOT / "schema" / name, schema_dir / name)
+    runtime_metadata = {
+        "schema_version": 1,
+        "python": {
+            "implementation": sys.implementation.name,
+            "required_major_minor": f"{sys.version_info.major}.{sys.version_info.minor}",
+            "generated_with": sys.version.split()[0],
+        },
+        "dependencies": {
+            "verification_external_packages": [], "verification_stdlib_only": True,
+        },
+        "entrypoints": {"verify": "verify_dry_run_bundle.py"},
+        "bundle_layout": {"package": "topolock_integration", "schemas": "schema"},
+    }
+    (destination / "runtime-metadata.json").write_text(
+        json.dumps(runtime_metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     source_files = artifact_records(
-        destination, ["source-config.json", "executor-source.py", *MODULE_ARTIFACTS],
+        destination,
+        [
+            "source-config.json", *PACKAGE_ARTIFACTS, *SCHEMA_ARTIFACTS,
+            *SUPPORT_ARTIFACTS,
+        ],
     )
     output_source_manifest = {
         "schema_version": 1, "files": source_files,
@@ -247,8 +351,8 @@ def run(out_dir: str | Path) -> dict[str, Any]:
         json.dumps(output_source_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     output_artifact_paths = [
-        *INPUT_ARTIFACTS, *MODULE_ARTIFACTS, *REFERENCE_ARTIFACTS,
-        "executor-source.py", "output-source-manifest.json",
+        *INPUT_ARTIFACTS, *PACKAGE_ARTIFACTS, *SCHEMA_ARTIFACTS,
+        *REFERENCE_ARTIFACTS, *SUPPORT_ARTIFACTS, "output-source-manifest.json",
         "passage-events.jsonl", "dry-run-summary.json",
     ]
     output_provenance = {
@@ -262,7 +366,8 @@ def run(out_dir: str | Path) -> dict[str, Any]:
             "canonical_config": "source-config.json", "source_manifest": "output-source-manifest.json",
             "feature_stream": "features.jsonl", "hazard_model": "hazard-model.json",
             "passage_event_stream": "passage-events.jsonl", "dry_run_summary": "dry-run-summary.json",
-            "executor_source": "executor-source.py", "input_provenance": "provenance.json",
+            "executor_source": "dry_run.py", "bundle_verifier": "verify_dry_run_bundle.py",
+            "runtime_metadata": "runtime-metadata.json", "input_provenance": "provenance.json",
         },
         "software": {"python": sys.version.split()[0], "integration_framework": "v1"},
         "seeds": dict(provenance["seeds"]),

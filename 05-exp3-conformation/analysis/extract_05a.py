@@ -33,6 +33,7 @@ from feature_contract import (  # noqa: E402
     SCHEMA_VERSION,
     compute_features,
     constraint_energy,
+    update_analysis_manifest,
     write_tsv,
 )
 
@@ -203,7 +204,7 @@ def _extract_run(run_dir: Path, cfg: dict[str, Any]) -> tuple[list[dict[str, Any
                 "alpha_partner": selected_partner if selected_partner is not None else "",
                 "alpha_partner_distance": (
                     metrics["alpha_partner_distance"]
-                    if selected_partner is not None
+                    if metrics["alpha_partner_distance"] is not None
                     else ""
                 ),
                 "alpha_partner_distance_unit": "nm",
@@ -317,6 +318,27 @@ def main() -> int:
     }
     (batch_dir / "feature_extraction_report.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
+    outputs = {
+        "features_v1.tsv": batch_dir / "features_v1.tsv",
+        "hazard_v1.tsv": batch_dir / "hazard_v1.tsv",
+        "feature_extraction_report.json": batch_dir / "feature_extraction_report.json",
+    }
+    for record in manifest["runs"]:
+        for name in ("features_v1.tsv", "hazard_v1.tsv"):
+            outputs[f"{record['tag']}/{name}"] = batch_dir / record["tag"] / name
+    update_analysis_manifest(
+        batch_dir,
+        producer="extract_05a/v1",
+        sources={
+            "analysis/extract_05a.py": HERE,
+            "analysis/feature_contract.py": HERE.parent / "feature_contract.py",
+        },
+        inputs={
+            "config.yaml": batch_dir / "config.yaml",
+            "manifest.json": batch_dir / "manifest.json",
+        },
+        outputs=outputs,
     )
     print(json.dumps(summary, indent=2))
     return 0

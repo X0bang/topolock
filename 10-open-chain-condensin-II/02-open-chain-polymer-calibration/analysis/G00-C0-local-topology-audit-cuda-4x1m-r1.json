@@ -1,0 +1,179 @@
+{
+  "aggregate": {
+    "critical_pair_frames": 0,
+    "crossing_count": 0,
+    "minimum_nonadjacent_bead_distance_nm": 6.793640048245958,
+    "minimum_segment_distance_nm": 5.897275802160569,
+    "run_count": 4,
+    "segment_ccd_intervals": 40000,
+    "swept_aabb_candidate_pair_intervals": 0,
+    "total_md_steps": 4000000,
+    "wca_contact_pair_frames": 14813,
+    "zero_event_upper95_per_wca_contact_pair_frame": 0.00020223670246094584
+  },
+  "analysis_code_files_sha256": {
+    "02-open-chain-polymer-calibration/analysis/local_topology_audit.py": "f4b7c527c2c405b6df20f35c2ea4cc43054f152c211571a3140abe068aa3fba7",
+    "src/condensin_ii/config.py": "0ad15f8585d827fa9cba3958a1a46f36b413d745307c78b968a4e05a36fd7e1e",
+    "src/condensin_ii/crossing.py": "7825c08dbdb6c714fba0116b8adcad7a77c25cbf783edc8178cc8383adfd6ce0",
+    "src/condensin_ii/hdf5io.py": "53b53a6924c272fa07f868b039ea4a67e6d24e4cb50c8d660c2f06916a23b584",
+    "src/condensin_ii/numerical_safety.py": "646afedca755b0d2a100c63e15dcc8deea4be8795c0d935b8b636c60b64e8b2b",
+    "src/condensin_ii/polymer.py": "4e7f86cd0486dd097db19d6b012f9feebf44afbe17cd98479dc1cdfbaeb137af",
+    "src/condensin_ii/topology_safety.py": "4d28f703ed87e72264be1a78e6cc77d3957b31c1081969ecdc96c4744c540cd6"
+  },
+  "analysis_script_sha256": "f4b7c527c2c405b6df20f35c2ea4cc43054f152c211571a3140abe068aa3fba7",
+  "coupled_readiness": false,
+  "hard_core_proof": false,
+  "kind": "phase1_local_topology_exposure_audit",
+  "read_only": true,
+  "reasons": [],
+  "replacement_300_tau_gate_evaluated": false,
+  "runs": [
+    {
+      "actual_platform": "CUDA",
+      "bond_limit_violation_intervals": 0,
+      "completed_md_steps": 1000000,
+      "crossing_count": 0,
+      "geometric_gate": {
+        "configured_length_criterion_passed": true,
+        "hard_core_proof": false,
+        "interpretation": "The finite WCA potential makes this an empirical trajectory gate, not a mathematical hard-core proof.",
+        "maximum_allowed_bond_length_nm": 7.1,
+        "observed_geometric_criterion_passed": true,
+        "observed_maximum_bond_length_nm": 6.97257115480528,
+        "observed_minimum_nonadjacent_bead_distance_nm": 6.877545386916751,
+        "required_effective_minimum_separation_nm": 5.020458146424486,
+        "wca_energy_at_critical_separation_kbt": 513.9325948032698,
+        "wca_energy_at_critical_separation_kj_per_mol": 1281.922004322685
+      },
+      "local_contact_statistics": {
+        "bead_pair_frames": 14686316676,
+        "critical_pair_frames": 0,
+        "excluded_diameter_pair_frames": 97,
+        "frame_count": 5001,
+        "maximum_observed_bond_length_nm": 6.97257115480528,
+        "minimum_nonadjacent_bead_distance_nm": 6.877545386916751,
+        "wca_contact_pair_frames": 3993
+      },
+      "manifest_sha256": "94a08a1cdabc9d8dca8ccb61ce25921e44cc03969186cd400606259ee9c01def",
+      "minimum_segment_distance_nm": 5.897275802160569,
+      "requested_platform": "cuda",
+      "run_name": "G00-C0-local-stress-cuda-1m-rep00-r1",
+      "segment_ccd_intervals": 10000,
+      "swept_aabb_candidate_pair_intervals": 0,
+      "throughput_md_steps_per_second": 861.9621996965302
+    },
+    {
+      "actual_platform": "CUDA",
+      "bond_limit_violation_intervals": 0,
+      "completed_md_steps": 1000000,
+      "crossing_count": 0,
+      "geometric_gate": {
+        "configured_length_criterion_passed": true,
+        "hard_core_proof": false,
+        "interpretation": "The finite WCA potential makes this an empirical trajectory gate, not a mathematical hard-core proof.",
+        "maximum_allowed_bond_length_nm": 7.1,
+        "observed_geometric_criterion_passed": true,
+        "observed_maximum_bond_length_nm": 6.964330008861579,
+        "observed_minimum_nonadjacent_bead_distance_nm": 6.943821633670873,
+        "required_effective_minimum_separation_nm": 5.020458146424486,
+        "wca_energy_at_critical_separation_kbt": 513.9325948032698,
+        "wca_energy_at_critical_separation_kj_per_mol": 1281.922004322685
+      },
+      "local_contact_statistics": {
+        "bead_pair_frames": 14686316676,
+        "critical_pair_frames": 0,
+        "excluded_diameter_pair_frames": 125,
+        "frame_count": 5001,
+        "maximum_observed_bond_length_nm": 6.964330008861579,
+        "minimum_nonadjacent_bead_distance_nm": 6.943821633670873,
+        "wca_contact_pair_frames": 4466
+      },
+      "manifest_sha256": "c13b4a805995309f63a097316a66ef3f2c076316e6ead477e0cf066908f4e11a",
+      "minimum_segment_distance_nm": 5.9677723911852745,
+      "requested_platform": "cuda",
+      "run_name": "G00-C0-local-stress-cuda-1m-rep01-r1",
+      "segment_ccd_intervals": 10000,
+      "swept_aabb_candidate_pair_intervals": 0,
+      "throughput_md_steps_per_second": 860.2141142659806
+    },
+    {
+      "actual_platform": "CUDA",
+      "bond_limit_violation_intervals": 0,
+      "completed_md_steps": 1000000,
+      "crossing_count": 0,
+      "geometric_gate": {
+        "configured_length_criterion_passed": true,
+        "hard_core_proof": false,
+        "interpretation": "The finite WCA potential makes this an empirical trajectory gate, not a mathematical hard-core proof.",
+        "maximum_allowed_bond_length_nm": 7.1,
+        "observed_geometric_criterion_passed": true,
+        "observed_maximum_bond_length_nm": 6.96873407224837,
+        "observed_minimum_nonadjacent_bead_distance_nm": 6.914138969372731,
+        "required_effective_minimum_separation_nm": 5.020458146424486,
+        "wca_energy_at_critical_separation_kbt": 513.9325948032698,
+        "wca_energy_at_critical_separation_kj_per_mol": 1281.922004322685
+      },
+      "local_contact_statistics": {
+        "bead_pair_frames": 14686316676,
+        "critical_pair_frames": 0,
+        "excluded_diameter_pair_frames": 98,
+        "frame_count": 5001,
+        "maximum_observed_bond_length_nm": 6.96873407224837,
+        "minimum_nonadjacent_bead_distance_nm": 6.914138969372731,
+        "wca_contact_pair_frames": 3567
+      },
+      "manifest_sha256": "909657f262013efd00d516333e4b364464339177472c0343a90da87b3aba8235",
+      "minimum_segment_distance_nm": 5.919384900897373,
+      "requested_platform": "cuda",
+      "run_name": "G00-C0-local-stress-cuda-1m-rep02-r1",
+      "segment_ccd_intervals": 10000,
+      "swept_aabb_candidate_pair_intervals": 0,
+      "throughput_md_steps_per_second": 860.9761430213166
+    },
+    {
+      "actual_platform": "CUDA",
+      "bond_limit_violation_intervals": 0,
+      "completed_md_steps": 1000000,
+      "crossing_count": 0,
+      "geometric_gate": {
+        "configured_length_criterion_passed": true,
+        "hard_core_proof": false,
+        "interpretation": "The finite WCA potential makes this an empirical trajectory gate, not a mathematical hard-core proof.",
+        "maximum_allowed_bond_length_nm": 7.1,
+        "observed_geometric_criterion_passed": true,
+        "observed_maximum_bond_length_nm": 6.97620988696415,
+        "observed_minimum_nonadjacent_bead_distance_nm": 6.793640048245958,
+        "required_effective_minimum_separation_nm": 5.020458146424486,
+        "wca_energy_at_critical_separation_kbt": 513.9325948032698,
+        "wca_energy_at_critical_separation_kj_per_mol": 1281.922004322685
+      },
+      "local_contact_statistics": {
+        "bead_pair_frames": 14686316676,
+        "critical_pair_frames": 0,
+        "excluded_diameter_pair_frames": 65,
+        "frame_count": 5001,
+        "maximum_observed_bond_length_nm": 6.97620988696415,
+        "minimum_nonadjacent_bead_distance_nm": 6.793640048245958,
+        "wca_contact_pair_frames": 2787
+      },
+      "manifest_sha256": "5650f2b93c260fa73e49d5b946980a6608b9e76d83991e891ddb902474736975",
+      "minimum_segment_distance_nm": 5.971970797012214,
+      "requested_platform": "cuda",
+      "run_name": "G00-C0-local-stress-cuda-1m-rep03-r1",
+      "segment_ccd_intervals": 10000,
+      "swept_aabb_candidate_pair_intervals": 0,
+      "throughput_md_steps_per_second": 865.4014222288583
+    }
+  ],
+  "schema_version": 1,
+  "statistical_caveat": "Saved contact frames are correlated and are not iid Poisson trials; the reported per-contact upper bound is descriptive until a decorrelation rule and production exposure target are preregistered.",
+  "status": "pass_empirical",
+  "synthetic_detector_gate": {
+    "cadence_halving_consistent": true,
+    "coplanar_detected": true,
+    "near_miss_rejected": true,
+    "passed": true,
+    "time_reversal_consistent": true,
+    "transverse_detected": true
+  }
+}

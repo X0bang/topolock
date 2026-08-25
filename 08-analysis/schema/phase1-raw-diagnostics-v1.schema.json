@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:topolock:stage10:phase1-raw-diagnostics:v1",
-  "title": "Stage-10 Phase-1 raw diagnostic aggregates v1",
+  "title": "Stage-10 Phase-1 replica artifact index v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["$schema", "config_sha256", "records"],
@@ -9,18 +9,29 @@
     "$schema": {"const": "urn:topolock:stage10:phase1-raw-diagnostics:v1"},
     "config_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "records": {
-      "type": "array", "minItems": 3,
+      "type": "array", "minItems": 3, "uniqueItems": true,
       "items": {
         "type": "object", "additionalProperties": false,
-        "required": ["replica_id", "observed_chain_time_blocks", "crossing_count", "bond_limit_violation_intervals", "ccd_checked_intervals"],
+        "required": ["replica_id", "run_id", "config_artifact", "config_sha256", "initialization_seed", "integrator_seed", "trajectory_artifact", "trajectory_sha256", "ccd_artifact", "ccd_sha256", "convergence_artifact", "convergence_sha256"],
         "properties": {
           "replica_id": {"type": "string", "minLength": 1},
-          "observed_chain_time_blocks": {"type": "integer", "minimum": 1},
-          "crossing_count": {"const": 0},
-          "bond_limit_violation_intervals": {"const": 0},
-          "ccd_checked_intervals": {"type": "integer", "minimum": 1}
+          "run_id": {"type": "string", "minLength": 1},
+          "config_artifact": {"$ref": "#/$defs/path"},
+          "config_sha256": {"$ref": "#/$defs/digest"},
+          "initialization_seed": {"type": "integer", "minimum": 0},
+          "integrator_seed": {"type": "integer", "minimum": 0},
+          "trajectory_artifact": {"$ref": "#/$defs/path"},
+          "trajectory_sha256": {"$ref": "#/$defs/digest"},
+          "ccd_artifact": {"$ref": "#/$defs/path"},
+          "ccd_sha256": {"$ref": "#/$defs/digest"},
+          "convergence_artifact": {"$ref": "#/$defs/path"},
+          "convergence_sha256": {"$ref": "#/$defs/digest"}
         }
       }
     }
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "path": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"}
   }
 }

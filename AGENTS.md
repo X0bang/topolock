@@ -14,9 +14,9 @@ topoisomerase IIα 协同在 DNA 上形成抗蛋白酶的 "lump"。
 **当前进度：01、03、04 均已完成。** 04 的 implicit-spring / explicit-particles 两条模型线、
 主批次、同口径统一分析和正式报告均已完成；explicit line 是后续主解释线，implicit line
 保留为机制/工程对照。02 暂缓。05/06/07/08/09 按新路线待推进。10 已完成独立 environment
-lock、核心 package/CLI、Phase 0 CPU/software sub-gates 与 Phase 2 motor/test 基线（`207 passed +
-30 subtests`）；Phase 1 scientific calibration、real-device CUDA smoke 与 Phase 3 coupled pilot
-尚未验收，因此仍**不得写成 extrusion simulation 已完成**。既有 Level-1 共享模块**全部可用**
+lock、核心 package/CLI、Phase 0 real-device gates 与 Phase 2 motor/test 基线（`229 passed +
+30 subtests`）；Phase 1 的 G00/C0 equilibrium initialization 已验收，但 `300 tau_R` exposure
+和 Phase 3 safe-activation 尚未验收，因此仍**不得写成 extrusion simulation 已完成**。既有 Level-1 共享模块**全部可用**
 （`observables` / `build_ring` 已不再是 stub）。任何"跑一下试试"的请求，先查对应步骤报告。
 
 **当前执行路线**（编号不重排）：
@@ -382,8 +382,11 @@ open-chain prototype，不承接 Level-1 kernel，也不代表原 coarse Level 2
   `LAMMPS_PY` / `ANALYSIS_PY` 的依赖边界替代 10 自己的 environment lock。
 - 步骤 10 的环境是 `~/miniforge3/envs/topolock-polychrom`。推荐始终用
   `~/miniforge3/bin/conda run -n topolock-polychrom <command>`；当前基线为
-  `207 passed, 30 subtests passed`。Phase 1 已运行 3×2000-block WLC convergence replicas，
-  artifact gates 通过但 relaxation 未收敛，不能把 0 crossing 写成 `300 tau_int` gate pass。
+  `229 passed, 30 subtests passed`。Phase 0 `r7` 已在 CUDA 12.6 NVRTC preload 下通过
+  real-device gate；locked CUDA 12.9 直接运行仍会触发 unsupported PTX，不能漏掉 preload。
+  Phase 1 的 `4×8M` fixed-end shape gate 与 `4×1 ns` FENE burn-in gate 已通过；这只验收
+  equilibrium initialization。physical relaxation time 尚未选择，不能把 0 crossing 写成
+  `300 tau_R` gate pass。
   双端 tether 的 relaxation 以 chord-relative Q1–Q3/Rg 审计，禁止用 end-to-end ACF。
   Phase 3 dry-run 还显示立即激活 E2 slip-link 约 `105451 kBT`，runtime executor 未实现
   pre-equilibration→capture recheck→stiffness ramp 前禁止 coupled MD。

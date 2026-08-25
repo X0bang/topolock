@@ -32,12 +32,14 @@ passage:
 geometry:
   partner_min_sep_beads: 40
   tangent_span_beads: 3
-  contact_distance_sigma: 1.35
-  distance_k_kbt_per_sigma2: 20.0
+  contact_distance_sigma: 1.20
+  distance_k_start_kbt_per_sigma2: 5.0
+  distance_k_kbt_per_sigma2: 40.0
   bend_target_deg: 90.0
   bend_k_kbt_per_rad2: 10.0
   crossing_target_deg: 90.0
-  chirality_k_kbt: 20.0
+  chirality_k_start_kbt: 5.0
+  chirality_k_kbt: 40.0
 control:
   topo_off_families: [random_globule, static_loop, local_bend, forced_crossing, mirrored_crossing]
   replicas: 1

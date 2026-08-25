@@ -55,6 +55,7 @@ class LocalHazardModel(Protocol):
     def estimate(
         self, feature_record: Mapping[str, Any], *, strict_domain: bool = True,
         time_mapping_standard_errors: Mapping[str, float] | None = None,
+        time_mapping_authorizations: Mapping[str, bool] | None = None,
     ) -> HazardEstimate:
         """Estimate local passage attempts; never return a topology outcome."""
 
@@ -124,8 +125,9 @@ class BoundedLogLinearHazardModel:
         value = copy.deepcopy(dict(artifact))
         required = {
             "$schema", "model_id", "data_class", "fit_role", "intercept_log_rate",
-            "coefficients", "parameter_covariance", "domain", "time_basis",
+            "coefficients", "parameter_covariance", "domain", "joint_domain", "time_basis",
             "feature_contract", "model_provenance_ref", "calibration_provenance_ref",
+            "calibration_contract",
         }
         if set(value) != required:
             raise ContractError(f"hazard model fields mismatch: {sorted(set(value) ^ required)}")
@@ -159,6 +161,54 @@ class BoundedLogLinearHazardModel:
                 raise ContractError(f"domain {name} must have [lower,upper]")
             if self._finite(bounds[0], f"domain {name} lower") > self._finite(bounds[1], f"domain {name} upper"):
                 raise ContractError(f"domain {name} bounds are reversed")
+        joint = value["joint_domain"]
+        expected_joint = {
+            "method", "predictors", "centers", "scales", "max_normalized_distance",
+            "support_sha256",
+        }
+        if not isinstance(joint, Mapping) or set(joint) != expected_joint or joint["method"] != "scaled_nearest_calibration_neighbor":
+            raise ContractError("joint_domain fields/method mismatch")
+        predictors = sorted(names)
+        if joint["predictors"] != predictors:
+            raise ContractError("joint_domain predictors must be sorted model predictors")
+        centers = joint["centers"]
+        if not isinstance(centers, list) or not centers:
+            raise ContractError("joint_domain requires calibration centers")
+        normalized_centers: list[list[float]] = []
+        for row in centers:
+            if not isinstance(row, list) or len(row) != len(predictors):
+                raise ContractError("joint_domain center shape mismatch")
+            normalized_centers.append([
+                self._finite(item, f"joint_domain center {index}")
+                for index, item in enumerate(row)
+            ])
+        scales = joint["scales"]
+        if not isinstance(scales, Mapping) or set(scales) != names:
+            raise ContractError("joint_domain scales must define every predictor")
+        if any(self._finite(scales[name], f"joint_domain scale {name}") <= 0 for name in predictors):
+            raise ContractError("joint_domain scales must be positive")
+        threshold = self._finite(joint["max_normalized_distance"], "joint_domain max_normalized_distance")
+        if threshold <= 0:
+            raise ContractError("joint_domain max_normalized_distance must be positive")
+        support_sha = semantic_sha256({"centers": normalized_centers})
+        if joint["support_sha256"] != support_sha:
+            raise ContractError("joint_domain support digest mismatch")
+        calibration_contract = value["calibration_contract"]
+        if not isinstance(calibration_contract, Mapping):
+            raise ContractError("calibration_contract must be an object")
+        if value["data_class"] == "synthetic":
+            if dict(calibration_contract) != {
+                "kind": "synthetic_fixture", "target_artifact_sha256": None,
+                "fit_artifact_sha256": None,
+            }:
+                raise ContractError("synthetic hazard must declare a synthetic calibration contract")
+        else:
+            if set(calibration_contract) != {"kind", "target_artifact_sha256", "fit_artifact_sha256"} or calibration_contract.get("kind") != "explicit_local_passage_fit":
+                raise ContractError("real hazard requires an explicit local-passage fit contract")
+            for field in ("target_artifact_sha256", "fit_artifact_sha256"):
+                digest = calibration_contract.get(field)
+                if not isinstance(digest, str) or len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+                    raise ContractError(f"calibration_contract.{field} must be a SHA-256 digest")
         parameters = ["intercept", *sorted(names)]
         covariance = value["parameter_covariance"]
         if not isinstance(covariance, Mapping) or set(covariance) != set(parameters):
@@ -216,6 +266,22 @@ class BoundedLogLinearHazardModel:
             mask[name] = inside
             if not inside:
                 reasons.append(f"{name}={vector[name]:g} outside [{bounds[0]:g},{bounds[1]:g}]")
+        joint = self._artifact["joint_domain"]
+        predictors = joint["predictors"]
+        minimum_distance = min(
+            math.sqrt(sum(
+                ((float(vector[name]) - float(center[index])) / float(joint["scales"][name])) ** 2
+                for index, name in enumerate(predictors)
+            ))
+            for center in joint["centers"]
+        )
+        joint_inside = minimum_distance <= float(joint["max_normalized_distance"])
+        mask["joint_support"] = joint_inside
+        if not joint_inside:
+            reasons.append(
+                f"joint predictor distance {minimum_distance:.6g} exceeds "
+                f"{float(joint['max_normalized_distance']):.6g}"
+            )
         return DomainAssessment("in_domain" if all(mask.values()) else "out_of_domain", MappingProxyType(mask), tuple(reasons))
 
     def validate_calibration_stream(self, records: list[Mapping[str, Any]]) -> None:
@@ -248,10 +314,18 @@ class BoundedLogLinearHazardModel:
             observed = [vector[name] for vector in vectors]
             if float(bounds[0]) < min(observed) or float(bounds[1]) > max(observed):
                 raise ContractError(f"hazard model domain for {name} exceeds calibration support")
+        predictors = self._artifact["joint_domain"]["predictors"]
+        observed_centers = sorted({
+            tuple(float(vector[name]) for name in predictors) for vector in vectors
+        })
+        declared_centers = sorted(tuple(float(item) for item in row) for row in self._artifact["joint_domain"]["centers"])
+        if observed_centers != declared_centers:
+            raise ContractError("joint hazard support is not derived from the calibration stream")
 
     def estimate(
         self, feature_record: Mapping[str, Any], *, strict_domain: bool = True,
         time_mapping_standard_errors: Mapping[str, float] | None = None,
+        time_mapping_authorizations: Mapping[str, bool] | None = None,
     ) -> HazardEstimate:
         record = validate_feature_record(feature_record)
         if record["data_class"] != self.data_class:
@@ -272,24 +346,15 @@ class BoundedLogLinearHazardModel:
             time_conversion = 1.0
             mapping_relative_variance = 0.0
             mapping_refs: tuple[str, ...] = ()
-        elif self.data_class == "real" and feature_time["physical_seconds_per_block"] is not None and model_time["physical_seconds_per_block"] is not None:
-            time_conversion = float(feature_time["physical_seconds_per_block"]) / float(model_time["physical_seconds_per_block"])
-            if time_mapping_standard_errors is None:
-                raise ContractError("real cross-engine prediction requires mapping uncertainty artifacts")
-            relative_by_ref: dict[str, float] = {}
-            for basis in (feature_time, model_time):
-                reference = basis["mapping_provenance_ref"]
-                if reference not in time_mapping_standard_errors:
-                    raise ContractError(f"time mapping uncertainty is unresolved: {reference}")
-                error = self._finite(time_mapping_standard_errors[reference], f"time mapping uncertainty {reference}")
-                if error < 0:
-                    raise ContractError("time mapping uncertainty must be non-negative")
-                relative = (error / float(basis["physical_seconds_per_block"])) ** 2
-                if reference in relative_by_ref and not math.isclose(relative_by_ref[reference], relative, rel_tol=1e-12, abs_tol=1e-18):
-                    raise ContractError("one mapping provenance cannot imply inconsistent relative uncertainty")
-                relative_by_ref[reference] = relative
-            mapping_relative_variance = sum(relative_by_ref.values())
-            mapping_refs = tuple(sorted(relative_by_ref))
+        elif self.data_class == "real":
+            # v1 deliberately has no authority-bearing kinetic calibration
+            # object.  Caller-supplied booleans/errors must never unlock a
+            # cross-engine scientific rate conversion.
+            del time_mapping_standard_errors, time_mapping_authorizations
+            raise ContractError(
+                "real cross-engine prediction is unavailable until a role-bound "
+                "raw kinetic calibration can be reconstructed"
+            )
         else:
             raise ContractError("feature/model time_basis mismatch without physical cross-engine calibration")
         vector = feature_vector(record)

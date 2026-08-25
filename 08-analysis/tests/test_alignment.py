@@ -9,6 +9,7 @@ from topolock_integration.alignment import (
     validate_resume_chain,
 )
 from topolock_integration.errors import AlignmentError
+from topolock_integration.integration import _validate_real_ctd_alignment
 
 
 DIGEST_A = "a" * 64
@@ -33,6 +34,27 @@ def state_event(event_id: int, block: int, state: dict) -> dict:
     }
 
 
+def ctd_event(event_id: int, block: int, transition: str, state: dict) -> dict:
+    event = state_event(event_id, block, state)
+    event["transition"] = transition
+    return event
+
+
+def ctd_off() -> dict:
+    return {
+        "mode": "off", "line_id": "off", "bridge_count": 0,
+        "capture_fraction": 0.0, "residence_blocks": 0.0,
+    }
+
+
+def explicit_ctd(residence: float, *, capture: float = 0.4, n_prot: int = 20) -> dict:
+    return {
+        "mode": "explicit_particles", "line_id": "explicit-particles",
+        "bridge_count": 2, "capture_fraction": capture,
+        "residence_blocks": residence, "n_prot": n_prot,
+    }
+
+
 class AlignmentTests(unittest.TestCase):
     def test_motor_events_align_at_explicit_boundaries(self):
         features = load_features()
@@ -40,11 +62,86 @@ class AlignmentTests(unittest.TestCase):
         aligned = align_motor_events_to_frames(features, events, initial_motor_state=features[0]["motor_state"])
         self.assertEqual([item["latest_motor_event_id"] for item in aligned], [None, 0, 1, 2])
 
-    def test_ctd_events_align_at_explicit_boundaries(self):
+    def test_ctd_bind_continuation_reset_unbind_and_same_block_order(self):
         features = load_features()
-        events = [state_event(index, feature["md_block"], feature["ctd_state"]) for index, feature in enumerate(features[1:])]
-        aligned = align_ctd_events_to_frames(features, events, initial_ctd_state=features[0]["ctd_state"])
-        self.assertEqual([item["latest_ctd_event_id"] for item in aligned], [None, 0, 1, 2])
+        states = [
+            ctd_off(), explicit_ctd(1, capture=0.4),
+            explicit_ctd(1, capture=0.7), ctd_off(),
+        ]
+        for feature, state in zip(features, states, strict=True):
+            feature["ctd_state"] = state
+        events = [
+            ctd_event(0, 1, "bind", explicit_ctd(0, capture=0.3)),
+            ctd_event(1, 3, "continuation", explicit_ctd(2, capture=0.5)),
+            ctd_event(2, 3, "reset", explicit_ctd(0, capture=0.6)),
+            ctd_event(3, 5, "unbind", ctd_off()),
+        ]
+        aligned = align_ctd_events_to_frames(features, events, initial_ctd_state=ctd_off())
+        self.assertEqual([item["latest_ctd_event_id"] for item in aligned], [None, 0, 2, 3])
+
+    def test_ctd_without_event_advances_residence_by_block_delta(self):
+        features = load_features()[:3]
+        for feature, residence, capture in zip(features, (0.5, 2.5, 4.5), (0.2, 0.4, 0.6), strict=True):
+            feature["ctd_state"] = explicit_ctd(residence, capture=capture)
+        aligned = align_ctd_events_to_frames(
+            features, [], initial_ctd_state=explicit_ctd(0.5, capture=0.2),
+        )
+        self.assertEqual([item["ctd_state_after"]["residence_blocks"] for item in aligned], [0.5, 2.5, 4.5])
+
+    def test_ctd_midframe_continuation_cannot_jump_residence(self):
+        features = load_features()[:2]
+        features[0]["ctd_state"] = explicit_ctd(0)
+        features[1]["ctd_state"] = explicit_ctd(2)
+        events = [ctd_event(0, 1, "continuation", explicit_ctd(100))]
+        with self.assertRaisesRegex(AlignmentError, "invalid CTD continuation"):
+            align_ctd_events_to_frames(
+                features, events, initial_ctd_state=explicit_ctd(0),
+            )
+
+    def test_ctd_event_at_feature_boundary_must_match_full_state(self):
+        features = load_features()[:2]
+        features[0]["ctd_state"] = ctd_off()
+        features[1]["ctd_state"] = explicit_ctd(0, capture=0.4)
+        event = ctd_event(0, 2, "bind", explicit_ctd(0, capture=0.3))
+        with self.assertRaisesRegex(AlignmentError, "disagrees"):
+            align_ctd_events_to_frames(
+                features, [event], initial_ctd_state=ctd_off(),
+            )
+
+    def test_ctd_invalid_transition_preconditions_fail_closed(self):
+        features = load_features()[:2]
+        cases = (
+            ("bind", ctd_off(), explicit_ctd(1), "bind"),
+            ("reset", explicit_ctd(0), explicit_ctd(0, n_prot=21), "reset"),
+            ("unbind", ctd_off(), ctd_off(), "unbind"),
+        )
+        for transition, initial, after, message in cases:
+            with self.subTest(transition=transition):
+                local_features = copy.deepcopy(features)
+                local_features[0]["ctd_state"] = copy.deepcopy(initial)
+                local_features[1]["ctd_state"] = copy.deepcopy(initial)
+                event = ctd_event(0, 1, transition, after)
+                with self.assertRaisesRegex(AlignmentError, f"invalid CTD {message}"):
+                    align_ctd_events_to_frames(
+                        local_features, [event], initial_ctd_state=initial,
+                    )
+
+    def test_ctd_event_blocks_cannot_move_backward(self):
+        features = load_features()[:3]
+        features[0]["ctd_state"] = ctd_off()
+        features[1]["ctd_state"] = explicit_ctd(1)
+        features[2]["ctd_state"] = explicit_ctd(3)
+        events = [
+            ctd_event(0, 1, "bind", explicit_ctd(0)),
+            ctd_event(1, 0, "reset", explicit_ctd(0)),
+        ]
+        with self.assertRaisesRegex(AlignmentError, "nondecreasing"):
+            align_ctd_events_to_frames(features, events, initial_ctd_state=ctd_off())
+
+    def test_real_ctd_initial_and_event_artifacts_must_be_paired(self):
+        provenance = {"artifact_roles": {"ctd_initial_state": "ctd-initial.json"}}
+        with self.assertRaisesRegex(ValueError, "requires both"):
+            _validate_real_ctd_alignment(load_features(), provenance, ".")
 
     def test_event_timing_cannot_be_inferred(self):
         features = load_features()

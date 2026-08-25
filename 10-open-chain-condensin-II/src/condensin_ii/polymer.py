@@ -15,6 +15,19 @@ if TYPE_CHECKING:
 
 
 KJ_PER_MOL_PER_PN_NM = 0.602214076
+_OPENMM_MAX_SEED = 2_147_483_646
+
+
+def derived_velocity_seed(integrator_seed: int) -> int:
+    """Domain-separate a deterministic nonzero OpenMM velocity seed."""
+
+    if (
+        not isinstance(integrator_seed, int)
+        or isinstance(integrator_seed, bool)
+        or integrator_seed < 0
+    ):
+        raise ValueError("integrator_seed must be a non-negative integer")
+    return ((integrator_seed + 0x9E3779B9) % _OPENMM_MAX_SEED) + 1
 
 
 @dataclass(frozen=True)
@@ -340,7 +353,7 @@ def create_polychrom_simulation(
     precision: Literal["single", "mixed", "double"] = "mixed",
     collision_rate_per_picosecond: float = 1.0,
     timestep_femtoseconds: float = 1.0,
-    integrator_seed: int = 0,
+    integrator_seed: int = 1,
     reporters: Sequence[object] = (),
 ):
     """Create a polychrom ``Simulation`` around the project-owned forces."""
@@ -348,6 +361,12 @@ def create_polychrom_simulation(
     from polychrom.simulation import Simulation
 
     model.validate()
+    if (
+        not isinstance(integrator_seed, int)
+        or isinstance(integrator_seed, bool)
+        or integrator_seed < 1
+    ):
+        raise ValueError("integrator_seed must be a positive integer for exact replay")
     simulation = Simulation(
         N=model.n_beads,
         platform=platform_name,
@@ -375,6 +394,17 @@ def create_polychrom_simulation(
             extra_forces=extra_forces,
         )
     )
+    # polychrom's lazy ``init_velocities()`` omits OpenMM's randomSeed and
+    # therefore draws from ``osrngseed()``.  Eagerly create the Context, then
+    # overwrite those unused velocities with a domain-separated deterministic
+    # stream before any integration.  Binary resume later restores velocities
+    # and RNG state over this freshly built, Hamiltonian-identical Context.
+    simulation._apply_forces()
+    simulation.forces_applied = True
+    simulation.context.setVelocitiesToTemperature(
+        model.temperature_kelvin * unit.kelvin,
+        derived_velocity_seed(integrator_seed),
+    )
     return simulation
 
 
@@ -387,8 +417,8 @@ def make_integrator(
 ) -> openmm.LangevinMiddleIntegrator:
     """Create a seeded Langevin integrator with explicit units."""
 
-    if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
-        raise ValueError("seed must be a non-negative integer")
+    if not isinstance(seed, int) or isinstance(seed, bool) or seed < 1:
+        raise ValueError("seed must be a positive integer for exact replay")
     integrator = openmm.LangevinMiddleIntegrator(
         temperature_kelvin * unit.kelvin,
         collision_rate_per_picosecond / unit.picosecond,

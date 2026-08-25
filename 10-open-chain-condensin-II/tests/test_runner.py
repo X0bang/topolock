@@ -8,7 +8,9 @@ import numpy as np
 import pytest
 
 from condensin_ii.config import config_from_dict, dump_config
+from condensin_ii.crossing import CrossingEvent
 from condensin_ii.hdf5io import read_polymer_trajectory
+import condensin_ii.runner as runner_module
 from condensin_ii.runner import calibration_dry_run, run_calibration_pilot
 
 
@@ -135,6 +137,38 @@ def test_calibration_refuses_to_overwrite(tmp_path):
     (output / "keep.txt").write_text("keep")
     with pytest.raises(FileExistsError):
         run_calibration_pilot(config_path, output, max_blocks=1)
+
+
+@pytest.mark.integration
+def test_crossing_is_checkpointed_and_stops_replica_fail_closed(tmp_path, monkeypatch):
+    config_path = dump_config(_tiny_config(), tmp_path / "tiny.yaml")
+    output = tmp_path / "failed"
+    original = runner_module.detect_crossings
+
+    def injected(previous, current, **kwargs):
+        _, diagnostics = original(previous, current, **kwargs)
+        event = CrossingEvent(kwargs["interval_index"], 0, 2, 0.5, 1)
+        return (event,), diagnostics
+
+    monkeypatch.setattr(runner_module, "detect_crossings", injected)
+    summary = run_calibration_pilot(config_path, output)
+    assert summary["status"] == "failed_crossing"
+    assert summary["blocks"] == 1
+    assert summary["requested_blocks"] == 4
+    assert summary["crossing_count"] == 1
+    assert json.loads((output / "termination.json").read_text())["resume_allowed"] is False
+    checkpoint = json.loads((output / "checkpoint/latest.json").read_text())
+    assert checkpoint["completed_block"] == 1
+    assert checkpoint["crossing_event_count"] == 1
+    metadata = json.loads((output / "metadata.json").read_text())
+    assert metadata["completed_md_steps"] == 5
+    assert metadata["fail_closed"]["terminated_on_crossing"] is True
+    assert (output / "manifest.json").is_file()
+
+    child = tmp_path / "forbidden-resume"
+    with pytest.raises(ValueError, match="fail-closed checkpoint"):
+        run_calibration_pilot(config_path, child, resume_from=output)
+    assert not child.exists()
 
 
 @pytest.mark.integration

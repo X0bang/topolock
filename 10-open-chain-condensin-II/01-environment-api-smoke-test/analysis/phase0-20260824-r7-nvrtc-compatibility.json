@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "kind": "openmm_cuda_nvrtc_compatibility_audit",
+  "host_driver_version": "560.35.03",
+  "driver_reported_max_cuda_version": "12.6",
+  "locked_nvrtc": {
+    "version": "12.9",
+    "path": "/home/boyue/miniforge3/envs/topolock-polychrom/targets/x86_64-linux/lib/libnvrtc.so.12.9.86",
+    "sha256": "053d0e9e4957d5cbfc4a8bfbff6f21633773f0c391683b024aecdfcb00b63727"
+  },
+  "compatible_nvrtc": {
+    "version": "12.6",
+    "path": "/usr/local/cuda-12.6/lib64/libnvrtc.so.12.6.85",
+    "sha256": "a1f1e7d6b5db02754145b77e8b2b5ddb56f5a47c69d7a112239cb850dbbfac58"
+  },
+  "failure_control": {
+    "run_name": "phase0-20260824-r6",
+    "manifest_sha256": "20bcb16a685ffec1863afc9a9973aa8dabbdf2e618a77bf8bda8718b9babb20e",
+    "cuda_status": "fail",
+    "error": "CUDA_ERROR_UNSUPPORTED_PTX_VERSION (222)"
+  },
+  "preload_validation": {
+    "run_name": "phase0-20260824-r7",
+    "manifest_sha256": "c05381f2377e6b161a99a88c1bdfeabb2b416c19eca10c74ef99ec12c0619bf5",
+    "cuda_status": "pass",
+    "phase0_gate": "pass",
+    "phase3_cuda_authorized": true,
+    "environment": {
+      "LD_PRELOAD": "/usr/local/cuda-12.6/lib64/libnvrtc.so.12.6.85",
+      "LD_LIBRARY_PATH": "/usr/local/cuda-12.6/lib64"
+    }
+  },
+  "interpretation": "The preload is a validated host workaround, not a corrected dependency lock.",
+  "dependency_lock_rebuild_required": true
+}

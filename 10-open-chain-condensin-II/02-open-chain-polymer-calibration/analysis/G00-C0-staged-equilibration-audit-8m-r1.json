@@ -1,0 +1,378 @@
+{
+  "analysis_code_files_sha256": {
+    "02-open-chain-polymer-calibration/analysis/staged_equilibration_audit.py": "586ae690df652a03b08e886e11c4dc98d263ee0a081045a3816a55027fbc1ce9",
+    "src/condensin_ii/calibration.py": "e8220824dd021a415d6deb9e89fad4b0e65cc4bae6d2e8bd996ff5c271f2f64c",
+    "src/condensin_ii/config.py": "0ad15f8585d827fa9cba3958a1a46f36b413d745307c78b968a4e05a36fd7e1e",
+    "src/condensin_ii/convergence.py": "480192d7f5faf0f528a4d4d97b41c7bfd6896da5d61c841abb99cbdcc7edfbe1",
+    "src/condensin_ii/hdf5io.py": "53b53a6924c272fa07f868b039ea4a67e6d24e4cb50c8d660c2f06916a23b584"
+  },
+  "analysis_script_sha256": "586ae690df652a03b08e886e11c4dc98d263ee0a081045a3816a55027fbc1ce9",
+  "coupled_readiness": false,
+  "ensemble_drift": {
+    "Q1_norm_nm": {
+      "absolute_drift": 0.14452766991900035,
+      "evaluated_metric": 0.0005608828971470315,
+      "initial_ensemble_mean": 257.6788678245495,
+      "late_ensemble_mean": 257.8233954944685,
+      "limit": 0.15,
+      "passed": true,
+      "relative_drift": 0.0005608828971470315
+    },
+    "Q2_norm_nm": {
+      "absolute_drift": 0.10491214149365646,
+      "evaluated_metric": 0.0006187849787558695,
+      "initial_ensemble_mean": 169.54539152613734,
+      "late_ensemble_mean": 169.44047938464368,
+      "limit": 0.15,
+      "passed": true,
+      "relative_drift": 0.0006187849787558695
+    },
+    "Q3_norm_nm": {
+      "absolute_drift": 0.04939132439257321,
+      "evaluated_metric": 0.000888313975481286,
+      "initial_ensemble_mean": 55.6012015524276,
+      "late_ensemble_mean": 55.65059287682017,
+      "limit": 0.15,
+      "passed": true,
+      "relative_drift": 0.000888313975481286
+    },
+    "mean_adjacent_tangent_dot": {
+      "absolute_drift": 0.0033600913324089987,
+      "evaluated_metric": 0.0033600913324089987,
+      "initial_ensemble_mean": 0.8668958304662339,
+      "late_ensemble_mean": 0.8635357391338249,
+      "limit": 0.02,
+      "passed": true,
+      "relative_drift": 0.0038760035685047357
+    },
+    "radius_of_gyration_nm": {
+      "absolute_drift": 0.2508858712076858,
+      "evaluated_metric": 0.0005185217556547859,
+      "initial_ensemble_mean": 483.8483023549682,
+      "late_ensemble_mean": 483.5974164837605,
+      "limit": 0.1,
+      "passed": true,
+      "relative_drift": 0.0005185217556547859
+    }
+  },
+  "kind": "phase1_staged_equilibration_audit",
+  "no_crossing_300_tau_gate_evaluated": false,
+  "read_only": true,
+  "reasons": [
+    "replica_002 late persistence differs by more than 20%"
+  ],
+  "relaxation_time_selected": false,
+  "replica_count": 4,
+  "replicas": [
+    {
+      "bond_length": {
+        "confidence": 0.95,
+        "maximum_nm": 6.952276775723728,
+        "mean_ci_nm": [
+          6.8002282433394505,
+          6.8004452794251335
+        ],
+        "mean_nm": 6.800336761382292,
+        "median_nm": 6.800402615535203,
+        "minimum_nm": 6.675217729972782,
+        "n_bonds": 2424,
+        "n_frames": 100,
+        "n_samples": 242400,
+        "standard_deviation_nm": 0.0308876068942639
+      },
+      "bond_limit_violation_intervals": 0,
+      "collision_rate_per_picosecond": 0.01,
+      "completed_blocks": 200,
+      "crossing_count": 0,
+      "frames": 101,
+      "initial_observables": {
+        "Q1_norm_nm": 300.09973233168853,
+        "Q2_norm_nm": 41.90351370749582,
+        "Q3_norm_nm": 53.539872149108675,
+        "mean_adjacent_tangent_dot": 0.8673563734111941,
+        "radius_of_gyration_nm": 428.4617598643693
+      },
+      "late_observables": {
+        "Q1_norm_nm": 300.63320027124774,
+        "Q2_norm_nm": 41.86681294885754,
+        "Q3_norm_nm": 53.25240506635967,
+        "mean_adjacent_tangent_dot": 0.8588184421555198,
+        "radius_of_gyration_nm": 428.746455468674
+      },
+      "late_persistence_length": {
+        "confidence": 0.95,
+        "intercept": -0.030276901471423034,
+        "n_points": 19,
+        "r_squared": 0.999322077290132,
+        "slope": -0.021044573064678256,
+        "value": 47.51818898518903,
+        "value_ci": [
+          46.89320725569525,
+          48.160054965494616
+        ]
+      },
+      "maximum_allowed_bond_length_nm": 7.1,
+      "maximum_observed_bond_length_nm": 6.952276775723728,
+      "replica_id": "replica_000",
+      "run_name": "G00-C0-shape-burnin-rep00-8m-200ps-r1",
+      "shape_sampler": {
+        "acceptance_fraction": 0.619389375,
+        "accepted_moves": 4955115,
+        "bending_energy_tracking_error_kj_per_mol": 6.763002602383494e-09,
+        "checkpoint_manifest_sha256": "858191ddb273357d7b4b6925996e210443218fdc8d5439d8b659376c285d7f55",
+        "completed_moves": 8000000,
+        "exact_float64_state": true,
+        "legacy_implicit_implementation_id": true,
+        "protocol_sha256": "6d3cf9d6dc4f2ef1271ec416165d16e23af94ce2f60f08698e08bd7585447fea",
+        "recomputed_bending_energy_kj_per_mol": 5894.627107925832,
+        "recomputed_wca_energy_kj_per_mol": 0.0,
+        "sampler_implementation_id": "fixed_end_uniform_span_crankshaft_v1",
+        "shape_ensemble_sha256": "8734a85bbad4434b32282b9ce1e6b8a968f350cc8a8a4b60ea89a281540e966d",
+        "source_manifest_sha256": "dff8e595b34d248b3c6922468267b1ad9e4228790ed1893754807af0f4c05e56",
+        "source_run_name": "G00-C0-shape-mcmc-rep00-8m-r1",
+        "source_simulation_config_sha256": "f341e33b33d9417d3f5b567229cab3f5210ddd2844d5d0c95fc761248bec84f2",
+        "tracked_bending_energy_kj_per_mol": 5894.627107919069,
+        "tracked_wca_energy_kj_per_mol": -3.688125360667982e-10,
+        "wca_energy_tracking_error_kj_per_mol": 3.688125360667982e-10
+      },
+      "source_manifest_sha256": "4792368d30d011bb8f8fd3f769c3071ea20936bf92c7ab9123b3262ef29d72a8",
+      "target_bond_length_nm": 6.8,
+      "target_persistence_length_nm": 50.0,
+      "timestep_femtoseconds": 10.0
+    },
+    {
+      "bond_length": {
+        "confidence": 0.95,
+        "maximum_nm": 6.942422953437587,
+        "mean_ci_nm": [
+          6.800248514565524,
+          6.800476541648701
+        ],
+        "mean_nm": 6.800362528107113,
+        "median_nm": 6.800418467191608,
+        "minimum_nm": 6.659548181994038,
+        "n_bonds": 2424,
+        "n_frames": 100,
+        "n_samples": 242400,
+        "standard_deviation_nm": 0.030675329272101013
+      },
+      "bond_limit_violation_intervals": 0,
+      "collision_rate_per_picosecond": 0.01,
+      "completed_blocks": 200,
+      "crossing_count": 0,
+      "frames": 101,
+      "initial_observables": {
+        "Q1_norm_nm": 82.87087812407876,
+        "Q2_norm_nm": 216.7982184938892,
+        "Q3_norm_nm": 36.43490696397546,
+        "mean_adjacent_tangent_dot": 0.8693693382922959,
+        "radius_of_gyration_nm": 412.67884671265347
+      },
+      "late_observables": {
+        "Q1_norm_nm": 82.83980783756778,
+        "Q2_norm_nm": 216.50981489101548,
+        "Q3_norm_nm": 37.1590839734693,
+        "mean_adjacent_tangent_dot": 0.8652159136559466,
+        "radius_of_gyration_nm": 412.1263018739506
+      },
+      "late_persistence_length": {
+        "confidence": 0.95,
+        "intercept": 0.09351797335405032,
+        "n_points": 19,
+        "r_squared": 0.9886979029998252,
+        "slope": -0.021998842412301628,
+        "value": 45.45693729051878,
+        "value_ci": [
+          43.09898617653204,
+          48.08782862055137
+        ]
+      },
+      "maximum_allowed_bond_length_nm": 7.1,
+      "maximum_observed_bond_length_nm": 6.942422953437587,
+      "replica_id": "replica_001",
+      "run_name": "G00-C0-shape-burnin-rep01-8m-200ps-r1",
+      "shape_sampler": {
+        "acceptance_fraction": 0.617985875,
+        "accepted_moves": 4943887,
+        "bending_energy_tracking_error_kj_per_mol": 1.7438651411794126e-08,
+        "checkpoint_manifest_sha256": "543aaf344fab1707803aeb2fc8c064b83a1551678f0644e4d9a839238464e681",
+        "completed_moves": 8000000,
+        "exact_float64_state": true,
+        "legacy_implicit_implementation_id": true,
+        "protocol_sha256": "a72d1f07d9e60156c30b3afbef2c95719cbae8260817b2681b46cf4cadf8d07f",
+        "recomputed_bending_energy_kj_per_mol": 5805.17204972919,
+        "recomputed_wca_energy_kj_per_mol": 0.6807747304273448,
+        "sampler_implementation_id": "fixed_end_uniform_span_crankshaft_v1",
+        "shape_ensemble_sha256": "8734a85bbad4434b32282b9ce1e6b8a968f350cc8a8a4b60ea89a281540e966d",
+        "source_manifest_sha256": "c1777e40066349c36c93fb01cf6cceaff170f2fb263f013d2b2901a38ffc16b1",
+        "source_run_name": "G00-C0-shape-mcmc-rep01-8m-r2",
+        "source_simulation_config_sha256": "4bc31d959e043e3d1dc71f37728dc35965d64ddec6c57b39eb601f50345b1147",
+        "tracked_bending_energy_kj_per_mol": 5805.1720497466285,
+        "tracked_wca_energy_kj_per_mol": 0.6807747306971805,
+        "wca_energy_tracking_error_kj_per_mol": 2.6983570933225565e-10
+      },
+      "source_manifest_sha256": "a31befe51163991935c7cb846ec862bce89cef04d335f0e431bb68f3fc239dce",
+      "target_bond_length_nm": 6.8,
+      "target_persistence_length_nm": 50.0,
+      "timestep_femtoseconds": 10.0
+    },
+    {
+      "bond_length": {
+        "confidence": 0.95,
+        "maximum_nm": 6.936742269895894,
+        "mean_ci_nm": [
+          6.800217256849325,
+          6.800463315217853
+        ],
+        "mean_nm": 6.800340286033588,
+        "median_nm": 6.8002774752738055,
+        "minimum_nm": 6.664027519188334,
+        "n_bonds": 2424,
+        "n_frames": 100,
+        "n_samples": 242400,
+        "standard_deviation_nm": 0.03126732048557929
+      },
+      "bond_limit_violation_intervals": 0,
+      "collision_rate_per_picosecond": 0.01,
+      "completed_blocks": 200,
+      "crossing_count": 0,
+      "frames": 101,
+      "initial_observables": {
+        "Q1_norm_nm": 284.2098205825827,
+        "Q2_norm_nm": 152.0791038364034,
+        "Q3_norm_nm": 80.01561768142851,
+        "mean_adjacent_tangent_dot": 0.8654934685658283,
+        "radius_of_gyration_nm": 475.89338858768656
+      },
+      "late_observables": {
+        "Q1_norm_nm": 284.4339841436855,
+        "Q2_norm_nm": 152.07470651136518,
+        "Q3_norm_nm": 79.65549297694919,
+        "mean_adjacent_tangent_dot": 0.86504119561557,
+        "radius_of_gyration_nm": 475.56497433426654
+      },
+      "late_persistence_length": {
+        "confidence": 0.95,
+        "intercept": -0.18072763647733625,
+        "n_points": 20,
+        "r_squared": 0.9817617316833274,
+        "slope": -0.016476257118709654,
+        "value": 60.69339612723375,
+        "value_ci": [
+          56.85598257931804,
+          65.08630345805429
+        ]
+      },
+      "maximum_allowed_bond_length_nm": 7.1,
+      "maximum_observed_bond_length_nm": 6.936742269895894,
+      "replica_id": "replica_002",
+      "run_name": "G00-C0-shape-burnin-rep02-8m-200ps-r1",
+      "shape_sampler": {
+        "acceptance_fraction": 0.617727,
+        "accepted_moves": 4941816,
+        "bending_energy_tracking_error_kj_per_mol": 1.545231498312205e-09,
+        "checkpoint_manifest_sha256": "1c4d31c618c95721ebbaea261683b29d89f497994342a3aecba468ea1bb1ec61",
+        "completed_moves": 8000000,
+        "exact_float64_state": true,
+        "legacy_implicit_implementation_id": true,
+        "protocol_sha256": "a912ed4b188f62f3c209d0ec9e54a965ef4325cbdd930fd90a4021e61dca5324",
+        "recomputed_bending_energy_kj_per_mol": 5977.415086977749,
+        "recomputed_wca_energy_kj_per_mol": 0.05429074759424868,
+        "sampler_implementation_id": "fixed_end_uniform_span_crankshaft_v1",
+        "shape_ensemble_sha256": "8734a85bbad4434b32282b9ce1e6b8a968f350cc8a8a4b60ea89a281540e966d",
+        "source_manifest_sha256": "ce14e256e553b6f732e5406741c7dfb1bff9e22025593a0c0a7f55a0d1a4fd1f",
+        "source_run_name": "G00-C0-shape-mcmc-rep02-8m-r2",
+        "source_simulation_config_sha256": "c5168d83047f4afbb1a0500213150f39650f133e232ac6b638d4a01f3ecc45da",
+        "tracked_bending_energy_kj_per_mol": 5977.415086979294,
+        "tracked_wca_energy_kj_per_mol": 0.05429074790353283,
+        "wca_energy_tracking_error_kj_per_mol": 3.092841538432367e-10
+      },
+      "source_manifest_sha256": "ff37b06a61d7d55def74b8a5ba8cc9265416289b17369f6d5df543712e1981ab",
+      "target_bond_length_nm": 6.8,
+      "target_persistence_length_nm": 50.0,
+      "timestep_femtoseconds": 10.0
+    },
+    {
+      "bond_length": {
+        "confidence": 0.95,
+        "maximum_nm": 6.935767750977991,
+        "mean_ci_nm": [
+          6.800201397073009,
+          6.800456054447302
+        ],
+        "mean_nm": 6.800328725760155,
+        "median_nm": 6.800339728691984,
+        "minimum_nm": 6.664684060850802,
+        "n_bonds": 2424,
+        "n_frames": 100,
+        "n_samples": 242400,
+        "standard_deviation_nm": 0.031016697301476017
+      },
+      "bond_limit_violation_intervals": 0,
+      "collision_rate_per_picosecond": 0.01,
+      "completed_blocks": 200,
+      "crossing_count": 0,
+      "frames": 101,
+      "initial_observables": {
+        "Q1_norm_nm": 363.53504025984813,
+        "Q2_norm_nm": 267.40073006676096,
+        "Q3_norm_nm": 52.414409415197724,
+        "mean_adjacent_tangent_dot": 0.8653641415956171,
+        "radius_of_gyration_nm": 618.3592142551636
+      },
+      "late_observables": {
+        "Q1_norm_nm": 363.386589725373,
+        "Q2_norm_nm": 267.31058318733653,
+        "Q3_norm_nm": 52.53538949050248,
+        "mean_adjacent_tangent_dot": 0.8650674051082626,
+        "radius_of_gyration_nm": 617.9519342581509
+      },
+      "late_persistence_length": {
+        "confidence": 0.95,
+        "intercept": -0.10346744881003933,
+        "n_points": 20,
+        "r_squared": 0.9941162472529822,
+        "slope": -0.016905024710078476,
+        "value": 59.15400995562093,
+        "value_ci": [
+          56.98316467957933,
+          61.49680815260417
+        ]
+      },
+      "maximum_allowed_bond_length_nm": 7.1,
+      "maximum_observed_bond_length_nm": 6.935767750977991,
+      "replica_id": "replica_003",
+      "run_name": "G00-C0-shape-burnin-rep03-8m-200ps-r1",
+      "shape_sampler": {
+        "acceptance_fraction": 0.61850375,
+        "accepted_moves": 4948030,
+        "bending_energy_tracking_error_kj_per_mol": 1.018725015455857e-08,
+        "checkpoint_manifest_sha256": "f8cd7785b7b63b3372acbd85e684bf9080fece205bce2767ade516b4619366f5",
+        "completed_moves": 8000000,
+        "exact_float64_state": true,
+        "legacy_implicit_implementation_id": true,
+        "protocol_sha256": "642f68bda21bbb7f915eea8154348da7d38d7e8b11e0aeb67ccd0a0e8cdc8779",
+        "recomputed_bending_energy_kj_per_mol": 5983.160914643498,
+        "recomputed_wca_energy_kj_per_mol": 0.0,
+        "sampler_implementation_id": "fixed_end_uniform_span_crankshaft_v1",
+        "shape_ensemble_sha256": "8734a85bbad4434b32282b9ce1e6b8a968f350cc8a8a4b60ea89a281540e966d",
+        "source_manifest_sha256": "aec945aed9a71d94602b6f055f741036a77b459a7d9de9e7d6431358c6e85960",
+        "source_run_name": "G00-C0-shape-mcmc-rep03-8m-r2",
+        "source_simulation_config_sha256": "131efb551cf975f77853e8182fea869f38b87dad913c544a974effec227520ea",
+        "tracked_bending_energy_kj_per_mol": 5983.16091463331,
+        "tracked_wca_energy_kj_per_mol": -5.885052445364636e-10,
+        "wca_energy_tracking_error_kj_per_mol": 5.885052445364636e-10
+      },
+      "source_manifest_sha256": "3a1bea782ff39475490eeae169033e779aa2465b8312ed356ebad11362d975cb",
+      "target_bond_length_nm": 6.8,
+      "target_persistence_length_nm": 50.0,
+      "timestep_femtoseconds": 10.0
+    }
+  ],
+  "schema_version": 1,
+  "scope": "fixed-bond canonical shapes plus FENE radial Langevin burn-in",
+  "shape_audit_name": "G00-C0-shape-mcmc-audit-8m-r1.json",
+  "shape_audit_sha256": "a87f139ad0fbe3a14103acc16d061e5888b4a884d98886cc0cee49ba731ff80a",
+  "shape_audit_status": "pass",
+  "status": "insufficient"
+}

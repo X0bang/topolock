@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from collections import Counter
 import hashlib
+import importlib.util
 import json
 import math
 from pathlib import Path
@@ -18,6 +19,19 @@ from .provenance import validate_provenance, verify_artifacts
 
 CLOSURE_METHODS = frozenset({"direct_bridging", "stochastic_infinity", "minimally_interfering"})
 _GATE_CONSTRUCTION_TOKEN = object()
+_TRACKER_ISSUANCE_TOKEN = object()
+
+
+def _freeze(value: Any) -> Any:
+    """Recursively freeze validated capability evidence held in memory."""
+
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze(item) for item in value)
+    if isinstance(value, tuple):
+        return tuple(_freeze(item) for item in value)
+    return value
 
 
 def _digest(value: Any, name: str) -> str:
@@ -62,21 +76,59 @@ def _evidence_identity(value: Mapping[str, Any], artifact: Mapping[str, Any]) ->
 class OpenChainTopologyGate:
     """Immutable gate; a passed instance can only come from validated evidence."""
 
+    __slots__ = (
+        "_artifact", "_missing", "_passage_executor_identity",
+        "_provenance", "_provenance_root",
+        "_sha256", "_issuance_seal",
+    )
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        try:
+            object.__getattribute__(self, name)
+        except AttributeError:
+            object.__setattr__(self, name, value)
+            return
+        raise AttributeError(f"{type(self).__name__} capability fields are immutable")
+
+    def __delattr__(self, name: str) -> None:
+        del name
+        raise AttributeError(f"{type(self).__name__} capability fields cannot be deleted")
+
     def __init__(
         self, *, artifact: Mapping[str, Any] | None, missing: tuple[str, ...],
-        runtime_observer_source_sha256: str | None = None,
-        method_implementations: Mapping[str, str] | None = None,
+        passage_executor_identity: tuple[str, str, str, str] | None = None,
+        provenance_record: Mapping[str, Any] | None = None,
+        provenance_root: str | None = None,
         _token: object | None = None,
     ) -> None:
         if _token is not _GATE_CONSTRUCTION_TOKEN:
             raise GateError("construct open-chain gates through unavailable() or from_artifact()")
-        self._artifact = None if artifact is None else MappingProxyType(copy.deepcopy(dict(artifact)))
+        self._artifact = None if artifact is None else _freeze(copy.deepcopy(dict(artifact)))
         self._missing = missing
-        self._runtime_observer_source_sha256 = runtime_observer_source_sha256
-        self._method_implementations = None if method_implementations is None else MappingProxyType(dict(method_implementations))
+        self._passage_executor_identity = passage_executor_identity
+        self._provenance = None if provenance_record is None else _freeze(copy.deepcopy(dict(provenance_record)))
+        self._provenance_root = provenance_root
         self._sha256 = None if artifact is None else hashlib.sha256(
             (json.dumps(artifact, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n").encode("utf-8")
         ).hexdigest()
+        self._issuance_seal = _GATE_CONSTRUCTION_TOKEN
+
+    def validate_runtime_capability(self, *, expected_passed: bool) -> None:
+        """Reject objects fabricated without a successful gate constructor."""
+
+        if type(self) is not OpenChainTopologyGate or getattr(self, "_issuance_seal", None) is not _GATE_CONSTRUCTION_TOKEN:
+            raise GateError("open-chain topology gate lacks a valid issuance seal")
+        if self.passed is not expected_passed:
+            raise GateError("open-chain topology gate capability has the wrong pass state")
+        if expected_passed:
+            # Reloading the observer rehashes all retained provenance and derives
+            # the source binding from its typed role rather than mutable fields.
+            self.load_runtime_observer()
+            _ = self.identity
+            _ = self.polymer_contract_sha256
+            _ = self.passage_executor_identity
+        elif not self._missing:
+            raise GateError("unavailable open-chain gate lacks explicit missing reasons")
 
     @classmethod
     def unavailable(cls, *missing: str) -> "OpenChainTopologyGate":
@@ -175,6 +227,7 @@ class OpenChainTopologyGate:
         _digest(cross["evidence_sha256"], "cross-method evidence")
         if artifact["localization_method"] != "bottom_up":
             raise GateError("open-chain knot localization must be bottom_up")
+        passage_executor_identities: set[tuple[str, str, str, str]] = set()
         for gate_name in ("topology_preserving_baseline", "explicit_passage_execution"):
             evidence = artifact[gate_name]
             if not isinstance(evidence, Mapping) or set(evidence) != {"evaluated", "passed", "evidence_sha256"}:
@@ -210,8 +263,6 @@ class OpenChainTopologyGate:
         observer_role = provenance["artifact_roles"].get("closure_observer_source")
         if observer_role is None:
             raise GateError("closure runtime observer source is not provenance-role covered")
-        observer_source_sha256 = provenance["artifacts"][observer_role]["sha256"]
-
         invariant_by_method: dict[str, dict[str, str]] = {}
         state_by_method: dict[str, dict[str, str]] = {}
         ambiguous_by_method: dict[str, set[str]] = {}
@@ -242,6 +293,8 @@ class OpenChainTopologyGate:
                 state_digests[observation_id] = _digest(
                     observation["state_sha256"], f"{name}/{observation_id} state_sha256",
                 )
+                if state_digests[observation_id] not in covered_digests:
+                    raise GateError("closure observation whole-chain state is not provenance-covered")
                 samples = observation["samples"]
                 if not isinstance(samples, list) or not samples:
                     raise GateError(f"closure method {name} observation has no closure samples")
@@ -380,6 +433,9 @@ class OpenChainTopologyGate:
                         break
                     _digest(item["before_state_sha256"], "baseline before_state_sha256")
                     _digest(item["after_state_sha256"], "baseline after_state_sha256")
+                    if item["before_state_sha256"] not in covered_digests or item["after_state_sha256"] not in covered_digests:
+                        passed = False
+                        break
                     if item["before_state_sha256"] != next(iter(state_by_method.values()))[observation_id]:
                         passed = False
                         break
@@ -411,32 +467,50 @@ class OpenChainTopologyGate:
                     if before_state == after_state:
                         passed = False
                         break
+                    if before_state not in covered_digests or after_state not in covered_digests:
+                        passed = False
+                        break
                     closure_audit_invariant(item["before_closure_results"], "passage before")
                     closure_audit_invariant(item["after_closure_results"], "passage after")
                     event_digest = _digest(item["event_artifact_sha256"], "passage event_artifact_sha256")
                     receipt = _load_digest_artifact(root, provenance, event_digest)
                     receipt_fields = {
-                        "$schema", "operation_id", "operation_type", "executed",
-                        "before_state_sha256", "after_state_sha256",
+                        "$schema", "operation_id", "operation_type", "contour_indices",
+                        "before_state_sha256", "after_state_sha256", "engine",
+                        "executor_implementation_id", "executor_source_sha256",
+                        "executor_provenance_ref",
                     }
+                    executor_role = provenance["artifact_roles"].get("passage_executor_source")
+                    executor_digest = None if executor_role is None else provenance["artifacts"][executor_role]["sha256"]
                     if (
                         set(receipt) != receipt_fields
                         or receipt["$schema"] != "urn:topolock:integration:passage-execution-receipt:v1"
                         or receipt["operation_id"] != operation_id
                         or receipt["operation_type"] != "explicit_strand_passage"
-                        or receipt["executed"] is not True
+                        or not isinstance(receipt["contour_indices"], list)
+                        or len(receipt["contour_indices"]) != 2
                         or receipt["before_state_sha256"] != before_state
                         or receipt["after_state_sha256"] != after_state
+                        or receipt["executor_source_sha256"] != executor_digest
+                        or receipt["executor_provenance_ref"] != provenance["provenance_id"]
+                        or not all(isinstance(receipt[name], str) and receipt[name] for name in ("engine", "executor_implementation_id"))
                     ):
                         passed = False
                         break
+                    passage_executor_identities.add((
+                        receipt["engine"], receipt["executor_implementation_id"],
+                        receipt["executor_source_sha256"], receipt["executor_provenance_ref"],
+                    ))
                     seen_operations.add(operation_id)
             if not passed:
                 raise GateError(f"{gate_name} records do not demonstrate the required behavior")
+        if len(passage_executor_identities) != 1:
+            raise GateError("explicit passage gate must bind exactly one executor identity")
         return cls(
             artifact=artifact, missing=(),
-            runtime_observer_source_sha256=observer_source_sha256,
-            method_implementations={name: record["implementation"] for name, record in methods.items()},
+            passage_executor_identity=next(iter(passage_executor_identities)),
+            provenance_record=provenance,
+            provenance_root=str(root),
             _token=_GATE_CONSTRUCTION_TOKEN,
         )
 
@@ -477,15 +551,63 @@ class OpenChainTopologyGate:
 
     @property
     def runtime_observer_source_sha256(self) -> str:
-        if not self.passed or self._runtime_observer_source_sha256 is None:
+        if not self.passed or self._provenance is None:
             raise GateError("closure runtime observer source is unavailable")
-        return self._runtime_observer_source_sha256
+        role = self._provenance["artifact_roles"].get("closure_observer_source")
+        if role is None or role not in self._provenance["artifacts"]:
+            raise GateError("closure runtime observer source role is unavailable")
+        return str(self._provenance["artifacts"][role]["sha256"])
 
     @property
     def method_implementations(self) -> Mapping[str, str]:
-        if not self.passed or self._method_implementations is None:
+        if not self.passed or self._artifact is None:
             raise GateError("closure method implementations are unavailable")
-        return self._method_implementations
+        return MappingProxyType({
+            name: str(self._artifact["methods"][name]["implementation"])
+            for name in CLOSURE_METHODS
+        })
+
+    @property
+    def passage_executor_identity(self) -> tuple[str, str, str, str]:
+        if not self.passed or self._passage_executor_identity is None:
+            raise GateError("closure-gated passage executor identity is unavailable")
+        return self._passage_executor_identity
+
+    def load_runtime_observer(self) -> Any:
+        """Load the exact provenance-covered observer module that will execute."""
+
+        if not self.passed or self._provenance is None or self._provenance_root is None:
+            raise GateError("closure runtime observer source is unavailable")
+        try:
+            verify_artifacts(self._provenance_root, self._provenance)
+        except Exception as exc:
+            raise GateError(f"closure gate live provenance is invalid: {exc}") from exc
+        role = self._provenance["artifact_roles"].get("closure_observer_source")
+        if role is None:
+            raise GateError("closure runtime observer source role is unavailable")
+        path = Path(self._provenance_root) / str(role)
+        if not path.is_file() or path.is_symlink():
+            raise GateError("closure observer source must remain a regular file")
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        if actual != self.runtime_observer_source_sha256:
+            raise GateError("closure observer source changed after gate validation")
+        module_name = f"_topolock_closure_observer_{actual}"
+        spec = importlib.util.spec_from_file_location(module_name, path)
+        if spec is None or spec.loader is None:
+            raise GateError("cannot load provenance-bound closure observer")
+        module = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(module)
+        except Exception as exc:
+            raise GateError(f"closure observer module failed to load: {exc}") from exc
+        observer_id = getattr(module, "OBSERVER_ID", None)
+        implementations = getattr(module, "IMPLEMENTATION_IDS", None)
+        observe = getattr(module, "observe", None)
+        if not isinstance(observer_id, str) or not observer_id.strip() or not callable(observe):
+            raise GateError("closure observer module lacks typed runtime exports")
+        if not isinstance(implementations, Mapping) or dict(implementations) != dict(self.method_implementations):
+            raise GateError("closure observer module implementation IDs disagree with gate evidence")
+        return observer_id.strip(), observe
 
 
 class GlobalTopologyTracker(Protocol):
@@ -518,11 +640,35 @@ class RingReferenceTracker:
 
 class UnavailableOpenChainTracker:
     chain_form = "open_chain"
+    __slots__ = ("_gate", "_issuance_seal")
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        try:
+            object.__getattribute__(self, name)
+        except AttributeError:
+            object.__setattr__(self, name, value)
+            return
+        raise AttributeError(f"{type(self).__name__} capability fields are immutable")
+
+    def __delattr__(self, name: str) -> None:
+        del name
+        raise AttributeError(f"{type(self).__name__} capability fields cannot be deleted")
 
     def __init__(self, gate: OpenChainTopologyGate) -> None:
         if gate.passed:
             raise ValueError("use ValidatedOpenChainTracker for a passed gate")
-        self.gate = gate
+        gate.validate_runtime_capability(expected_passed=False)
+        self._gate = gate
+        self._issuance_seal = _TRACKER_ISSUANCE_TOKEN
+
+    @property
+    def gate(self) -> OpenChainTopologyGate:
+        return self._gate
+
+    def validate_runtime_capability(self) -> None:
+        if type(self) is not UnavailableOpenChainTracker or getattr(self, "_issuance_seal", None) is not _TRACKER_ISSUANCE_TOKEN:
+            raise GateError("unavailable open-chain tracker lacks a valid issuance seal")
+        self._gate.validate_runtime_capability(expected_passed=False)
 
     def observe(self, global_state: Any) -> dict[str, Any]:
         del global_state
@@ -534,47 +680,100 @@ class UnavailableOpenChainTracker:
 
 class ValidatedOpenChainTracker:
     chain_form = "open_chain"
+    __slots__ = ("_gate", "_issuance_seal")
 
-    def __init__(self, gate: OpenChainTopologyGate, observer: Any) -> None:
+    def __setattr__(self, name: str, value: Any) -> None:
+        try:
+            object.__getattribute__(self, name)
+        except AttributeError:
+            object.__setattr__(self, name, value)
+            return
+        raise AttributeError(f"{type(self).__name__} capability fields are immutable")
+
+    def __delattr__(self, name: str) -> None:
+        del name
+        raise AttributeError(f"{type(self).__name__} capability fields cannot be deleted")
+
+    def __init__(self, gate: OpenChainTopologyGate) -> None:
         if not gate.passed:
             raise GateError("open-chain topology gate is incomplete")
-        observer_id = getattr(observer, "observer_id", None)
-        source_digest = getattr(observer, "source_artifact_sha256", None)
-        implementations = getattr(observer, "implementation_ids", None)
-        if not isinstance(observer_id, str) or not observer_id.strip() or not callable(getattr(observer, "observe", None)):
-            raise GateError("open-chain runtime observer must be a typed observer object")
-        if source_digest != gate.runtime_observer_source_sha256:
-            raise GateError("open-chain runtime observer source digest disagrees with closure provenance")
-        if not isinstance(implementations, Mapping) or dict(implementations) != dict(gate.method_implementations):
-            raise GateError("open-chain runtime closure implementations disagree with the passed gate")
-        self._gate, self._observer, self._implementation = gate, observer, observer_id.strip()
-        self.chain_id = gate.identity[3]
-        self.polymer_contract_sha256 = gate.polymer_contract_sha256
+        gate.load_runtime_observer()
+        self._gate = gate
+        self._issuance_seal = _TRACKER_ISSUANCE_TOKEN
+
+    def validate_runtime_capability(self) -> None:
+        if type(self) is not ValidatedOpenChainTracker or getattr(self, "_issuance_seal", None) is not _TRACKER_ISSUANCE_TOKEN:
+            raise GateError("validated open-chain tracker lacks a valid issuance seal")
+        self._gate.validate_runtime_capability(expected_passed=True)
+
+    @property
+    def chain_id(self) -> str:
+        return self._gate.identity[3]
+
+    @property
+    def polymer_contract_sha256(self) -> str:
+        return self._gate.polymer_contract_sha256
 
     @property
     def identity(self) -> tuple[str, str, str, str]:
         return self._gate.identity
+
+    @property
+    def passage_executor_identity(self) -> tuple[str, str, str, str]:
+        return self._gate.passage_executor_identity
 
     def observe(self, global_state: Any) -> dict[str, Any]:
         try:
             state_sha256 = hashlib.sha256(_canonical(global_state).encode("utf-8")).hexdigest()
         except (TypeError, ValueError) as exc:
             raise GateError("whole-chain state must be canonical-JSON serializable") from exc
-        result = self._observer.observe(global_state)
+        observer_id, observer = self._gate.load_runtime_observer()
+        result = observer(global_state)
         if not isinstance(result, Mapping) or set(result) != {"state_sha256", "closure_results"} or result["state_sha256"] != state_sha256:
             raise GateError("open-chain observer result is not bound to the supplied whole-chain state")
         closures = result.get("closure_results")
         if not isinstance(closures, Mapping) or set(closures) != CLOSURE_METHODS:
             raise GateError("open-chain observer must return all three closure results")
         invariants = []
+        summarized: dict[str, dict[str, Any]] = {}
         for name, record in closures.items():
-            if not isinstance(record, Mapping) or set(record) != {"status", "invariant", "ambiguous", "implementation"}:
+            if not isinstance(record, Mapping) or set(record) != {"implementation", "samples"}:
                 raise GateError(f"closure result {name} fields mismatch")
-            if record["status"] != "available" or record["ambiguous"] is not False:
-                raise GateError(f"closure result {name} is unavailable or ambiguous")
             if record["implementation"] != self._gate.method_implementations[name]:
                 raise GateError(f"closure result {name} implementation mismatch")
-            invariants.append(record["invariant"])
+            samples = record["samples"]
+            required_count = 100 if name == "stochastic_infinity" else 1
+            if not isinstance(samples, list) or len(samples) < required_count or (name != "stochastic_infinity" and len(samples) != 1):
+                raise GateError(f"closure result {name} sample ensemble is insufficient")
+            seen_seeds: set[int] = set()
+            available: list[str] = []
+            decoded: dict[str, Any] = {}
+            for sample in samples:
+                if not isinstance(sample, Mapping) or set(sample) != {"seed", "invariant", "ambiguous"} or not isinstance(sample["ambiguous"], bool) or not isinstance(sample["invariant"], Mapping):
+                    raise GateError(f"closure result {name} sample fields mismatch")
+                seed = sample["seed"]
+                if name == "stochastic_infinity":
+                    if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0 or seed in seen_seeds:
+                        raise GateError("runtime stochastic closure requires unique non-negative seeds")
+                    seen_seeds.add(seed)
+                elif seed is not None:
+                    raise GateError(f"deterministic runtime closure {name} requires null seed")
+                if not sample["ambiguous"]:
+                    canonical_invariant = _canonical(sample["invariant"])
+                    available.append(canonical_invariant)
+                    decoded[canonical_invariant] = sample["invariant"]
+            if not available:
+                raise GateError(f"closure result {name} is entirely ambiguous")
+            winner, count = Counter(available).most_common(1)[0]
+            agreement = count / len(samples)
+            if agreement < (0.95 if name == "stochastic_infinity" else 1.0):
+                raise GateError(f"closure result {name} fails runtime agreement threshold")
+            invariant = copy.deepcopy(decoded[winner])
+            invariants.append(invariant)
+            summarized[name] = {
+                "status": "available", "invariant": invariant, "ambiguous": False,
+                "implementation": record["implementation"],
+            }
         canonical = {json.dumps(item, sort_keys=True, separators=(",", ":")) for item in invariants}
         if len(canonical) != 1:
             raise GateError("three closure methods disagree for this observation")
@@ -583,8 +782,8 @@ class ValidatedOpenChainTracker:
             "state_id": state_sha256,
             "global_invariant": copy.deepcopy(invariants[0]),
             "closure_audit": {
-                "methods": sorted(CLOSURE_METHODS), "results": copy.deepcopy(dict(closures)),
-                "implementation": self._implementation, "gate_artifact_sha256": self._gate.artifact_sha256,
+                "methods": sorted(CLOSURE_METHODS), "results": summarized,
+                "implementation": observer_id, "gate_artifact_sha256": self._gate.artifact_sha256,
                 "gate_provenance_ref": self._gate.provenance_ref,
             },
         })

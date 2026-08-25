@@ -6,9 +6,26 @@ import unittest
 from helpers import cloned_feature, load_model
 from topolock_integration.errors import ContractError, DomainError
 from topolock_integration.hazard import BoundedLogLinearHazardModel
+from topolock_integration.integration import _validate_real_hazard_fit
+
+
+def real_artifact() -> dict:
+    artifact = load_model()
+    artifact.update({"data_class": "real", "fit_role": "calibration", "model_provenance_ref": "model-prov", "calibration_provenance_ref": "calibration-prov"})
+    artifact["calibration_contract"] = {
+        "kind": "explicit_local_passage_fit",
+        "target_artifact_sha256": "a" * 64,
+        "fit_artifact_sha256": "b" * 64,
+    }
+    return artifact
 
 
 class HazardTests(unittest.TestCase):
+    def test_self_reported_real_hazard_fit_is_not_admitted(self):
+        model = BoundedLogLinearHazardModel(real_artifact())
+        with self.assertRaisesRegex(ValueError, "independently reconstructed"):
+            _validate_real_hazard_fit(model, [], {}, ".")
+
     def setUp(self):
         self.model = BoundedLogLinearHazardModel(load_model())
 
@@ -40,6 +57,19 @@ class HazardTests(unittest.TestCase):
         self.assertIsNone(estimate.nu_pass_per_block)
         self.assertIsNone(estimate.attempt_probability)
 
+    def test_jointly_unseen_combination_is_out_of_domain(self):
+        record = cloned_feature()
+        record["local"].update({"rho": 0.04, "n_contacts": 0})
+        record["ctd_state"] = {
+            "mode": "explicit_particles", "line_id": "explicit-particles",
+            "bridge_count": 2, "capture_fraction": 1.0,
+            "residence_blocks": 100.0, "n_prot": 20,
+        }
+        estimate = self.model.estimate(record, strict_domain=False)
+        self.assertEqual(estimate.domain.status, "out_of_domain")
+        self.assertFalse(estimate.domain.mask["joint_support"])
+        self.assertTrue(all(value for name, value in estimate.domain.mask.items() if name != "joint_support"))
+
     def test_motor_state_does_not_directly_change_hazard(self):
         frozen = cloned_feature()
         active = copy.deepcopy(frozen)
@@ -67,9 +97,8 @@ class HazardTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "definitions"):
             self.model.estimate(record)
 
-    def test_real_cross_engine_rate_is_converted_through_physical_time(self):
-        artifact = load_model()
-        artifact.update({"data_class": "real", "fit_role": "calibration", "model_provenance_ref": "model-prov", "calibration_provenance_ref": "calibration-prov"})
+    def test_caller_booleans_cannot_authorize_real_cross_engine_rate(self):
+        artifact = real_artifact()
         artifact["time_basis"] = {
             "basis_id": "lammps-calibration-block", "engine": "lammps", "coordinate": "simulation_block",
             "block_definition": "one Level-1 calibrated block", "physical_seconds_per_block": 2.0,
@@ -83,17 +112,36 @@ class HazardTests(unittest.TestCase):
             "block_definition": "one admitted OpenMM block", "physical_seconds_per_block": 1.0,
             "mapping_provenance_ref": "openmm-time-map",
         }
-        estimate = BoundedLogLinearHazardModel(artifact).estimate(
-            feature,
-            time_mapping_standard_errors={"lammps-time-map": 0.0, "openmm-time-map": 0.0},
-        )
-        self.assertEqual(estimate.model_time_basis_id, "lammps-calibration-block")
-        self.assertEqual(estimate.time_basis_id, "openmm-runtime-block")
-        self.assertEqual(estimate.time_conversion_factor, 0.5)
+        with self.assertRaisesRegex(ContractError, "raw kinetic calibration"):
+            BoundedLogLinearHazardModel(artifact).estimate(
+                feature,
+                time_mapping_standard_errors={"lammps-time-map": 0.0, "openmm-time-map": 0.0},
+                time_mapping_authorizations={"lammps-time-map": True, "openmm-time-map": True},
+            )
 
-    def test_cross_engine_time_predictor_is_converted_to_model_blocks(self):
-        artifact = load_model()
-        artifact.update({"data_class": "real", "fit_role": "calibration", "model_provenance_ref": "model-prov", "calibration_provenance_ref": "calibration-prov"})
+    def test_nominal_integrator_time_cannot_authorize_cross_engine_rate(self):
+        artifact = real_artifact()
+        artifact["time_basis"] = {
+            "basis_id": "lammps-model", "engine": "lammps", "coordinate": "simulation_block",
+            "block_definition": "nominal LAMMPS block", "physical_seconds_per_block": 2.0,
+            "mapping_provenance_ref": "lammps-map",
+        }
+        feature = cloned_feature()
+        feature.update({"data_class": "real", "partition_role": "held_out"})
+        feature["time_basis"] = {
+            "basis_id": "openmm-runtime", "engine": "openmm", "coordinate": "simulation_block",
+            "block_definition": "nominal OpenMM block", "physical_seconds_per_block": 1.0,
+            "mapping_provenance_ref": "openmm-map",
+        }
+        with self.assertRaisesRegex(ContractError, "raw kinetic calibration"):
+            BoundedLogLinearHazardModel(artifact).estimate(
+                feature,
+                time_mapping_standard_errors={"lammps-map": 0.0, "openmm-map": 0.0},
+                time_mapping_authorizations={"lammps-map": False, "openmm-map": False},
+            )
+
+    def test_cross_engine_time_predictor_is_not_converted_without_raw_calibration(self):
+        artifact = real_artifact()
         artifact["time_basis"] = {
             "basis_id": "lammps-model", "engine": "lammps", "coordinate": "simulation_block",
             "block_definition": "two physical seconds", "physical_seconds_per_block": 2.0,
@@ -111,16 +159,16 @@ class HazardTests(unittest.TestCase):
             "mapping_provenance_ref": "openmm-map",
         }
         runtime["ctd_state"]["residence_blocks"] = 10.0
-        model_estimate = model.estimate(model_basis)
-        runtime_estimate = model.estimate(
-            runtime,
-            time_mapping_standard_errors={"lammps-map": 0.0, "openmm-map": 0.0},
-        )
-        self.assertAlmostEqual(runtime_estimate.nu_pass_per_block, model_estimate.nu_pass_per_block * 0.5, places=14)
+        self.assertIsNotNone(model.estimate(model_basis).nu_pass_per_block)
+        with self.assertRaisesRegex(ContractError, "raw kinetic calibration"):
+            model.estimate(
+                runtime,
+                time_mapping_standard_errors={"lammps-map": 0.0, "openmm-map": 0.0},
+                time_mapping_authorizations={"lammps-map": True, "openmm-map": True},
+            )
 
-    def test_time_mapping_uncertainty_widens_cross_engine_interval(self):
-        artifact = load_model()
-        artifact.update({"data_class": "real", "fit_role": "calibration", "model_provenance_ref": "model-prov", "calibration_provenance_ref": "calibration-prov"})
+    def test_caller_uncertainty_map_cannot_unlock_cross_engine_interval(self):
+        artifact = real_artifact()
         artifact["time_basis"] = {
             "basis_id": "lammps-model", "engine": "lammps", "coordinate": "simulation_block",
             "block_definition": "two physical seconds", "physical_seconds_per_block": 2.0,
@@ -134,22 +182,14 @@ class HazardTests(unittest.TestCase):
             "mapping_provenance_ref": "openmm-map",
         }
         model = BoundedLogLinearHazardModel(artifact)
-        exact = model.estimate(
-            feature, time_mapping_standard_errors={"lammps-map": 0.0, "openmm-map": 0.0},
-        )
-        uncertain = model.estimate(
-            feature, time_mapping_standard_errors={"lammps-map": 0.1, "openmm-map": 0.1},
-        )
-        self.assertGreater(
-            uncertain.ci95_per_block[1] - uncertain.ci95_per_block[0],
-            exact.ci95_per_block[1] - exact.ci95_per_block[0],
-        )
-        self.assertGreater(uncertain.time_mapping_relative_variance, 0.0)
-        self.assertEqual(uncertain.time_mapping_uncertainty_refs, ("lammps-map", "openmm-map"))
+        with self.assertRaisesRegex(ContractError, "raw kinetic calibration"):
+            model.estimate(
+                feature, time_mapping_standard_errors={"lammps-map": 0.1, "openmm-map": 0.1},
+                time_mapping_authorizations={"lammps-map": True, "openmm-map": True},
+            )
 
     def test_real_calibration_stream_binds_observable_semantics(self):
-        artifact = load_model()
-        artifact.update({"data_class": "real", "fit_role": "calibration", "model_provenance_ref": "model-prov", "calibration_provenance_ref": "calibration-prov"})
+        artifact = real_artifact()
         artifact["time_basis"] = {
             "basis_id": "lammps-model", "engine": "lammps", "coordinate": "simulation_block",
             "block_definition": "calibrated block", "physical_seconds_per_block": 2.0,

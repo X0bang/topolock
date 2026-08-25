@@ -31,6 +31,7 @@ from feature_contract import (  # noqa: E402
     FEATURE_COLUMNS,
     HAZARD_COLUMNS,
     dihedral_angle,
+    update_analysis_manifest,
 )
 
 
@@ -477,6 +478,21 @@ def main() -> int:
     if errors:
         lines.extend(["", "## Errors", ""] + [f"- {error}" for error in errors])
     (batch_dir / "artifact_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    update_analysis_manifest(
+        batch_dir,
+        producer="check_artifacts/v1",
+        sources={"analysis/check_artifacts.py": HERE},
+        inputs={
+            "config.yaml": batch_dir / "config.yaml",
+            "manifest.json": batch_dir / "manifest.json",
+            "features_v1.tsv": batch_dir / "features_v1.tsv",
+            "hazard_v1.tsv": batch_dir / "hazard_v1.tsv",
+        },
+        outputs={
+            "artifact_report.json": batch_dir / "artifact_report.json",
+            "artifact_report.md": batch_dir / "artifact_report.md",
+        },
+    )
     print(json.dumps({key: report[key] for key in ("batch", "passed", "runs_passed", "runs_total", "topo_off_passages", "errors")}, indent=2))
     return 0 if report["passed"] else 1
 

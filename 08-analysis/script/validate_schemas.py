@@ -20,8 +20,8 @@ from topolock_integration.contracts import (  # noqa: E402
     validate_feature_record,
 )
 from topolock_integration.hazard import BoundedLogLinearHazardModel  # noqa: E402
-from topolock_integration.integration import replay_passage_candidates  # noqa: E402
-from topolock_integration.provenance import load_provenance, verify_artifacts  # noqa: E402
+from topolock_integration.integration import PassageExecutionResult, replay_passage_candidates  # noqa: E402
+from topolock_integration.provenance import canonical_json, load_provenance, sha256_bytes, verify_artifacts  # noqa: E402
 from topolock_integration.topology import OpenChainTopologyGate, UnavailableOpenChainTracker  # noqa: E402
 
 
@@ -43,10 +43,24 @@ SCHEMAS = {
 
 
 class _NoOpExecutor:
-    engine_id = "schema-validation-explicit-passage/v1"
+    engine_id = "test-explicit-passage/v2"
+    implementation_id = "test-explicit-passage/v2"
+    source_artifact_sha256 = "68986dddef3a37f276e84ccd3848d4e4038cb1a2055477214eed01c56793e39a"
+    provenance_ref = "synthetic-provenance-v1"
 
-    def execute(self, global_state: Any, contour_indices: tuple[int, int], *, operation_id: str) -> Any:
-        return {"previous": global_state, "contour_indices": contour_indices, "operation_id": operation_id}
+    def execute(self, global_state: Any, contour_indices: tuple[int, int], *, operation_id: str) -> PassageExecutionResult:
+        state = {"previous": global_state, "contour_indices": list(contour_indices), "operation_id": operation_id}
+        receipt = {
+            "$schema": "urn:topolock:integration:passage-execution-receipt:v1",
+            "operation_id": operation_id, "operation_type": "explicit_strand_passage",
+            "contour_indices": list(contour_indices),
+            "before_state_sha256": sha256_bytes(canonical_json(global_state).encode("utf-8")),
+            "after_state_sha256": sha256_bytes(canonical_json(state).encode("utf-8")),
+            "engine": self.engine_id, "executor_implementation_id": self.implementation_id,
+            "executor_source_sha256": self.source_artifact_sha256,
+            "executor_provenance_ref": self.provenance_ref,
+        }
+        return PassageExecutionResult(state, receipt)
 
 
 def _validator(document: dict[str, Any], registry: Registry) -> Draft202012Validator:
@@ -71,11 +85,12 @@ def _admission_sample() -> dict[str, Any]:
     digest = "b" * 64
     return {
         "$schema": ADMISSION_SCHEMA, "run_id": "schema-check", "config_sha256": digest,
-        "source_tree_sha256": digest, "polymer_contract_sha256": digest,
+        "source_tree_sha256": digest, "producer_identity": "schema-check-producer",
+        "polymer_contract_sha256": digest,
         "phase0": {"evaluated": True, "passed": True, "evidence_artifact": "phase0.json"},
         "phase1": {"evaluated": True, "passed": True, "evidence_artifact": "phase1.json", "phase1_config_sha256": digest, "polymer_physics_sha256": digest, "convergence_passed": True, "no_crossing_exposure_tau_r": 300.0},
         "phase3": {"evaluated": True, "passed": True, "evidence_artifact": "phase3.json", "activation_safety_passed": True, "crossing_gate_passed": True, "bond_limit_gate_passed": True},
-        "time_mapping": {"status": "calibrated", "physical_seconds_per_block": 1e-6, "evidence_artifact": "time.json"},
+        "time_mapping": {"status": "nominal_integrator_time", "nominal_integrator_seconds_per_block": 1e-6, "cross_engine_rate_allowed": False, "evidence_artifact": "time.json"},
     }
 
 
@@ -128,13 +143,14 @@ def main() -> int:
     })
     _validator(documents[TIME_MAPPING_SCHEMA], registry).validate({
         "$schema": TIME_MAPPING_SCHEMA, "provenance_ref": "schema-time-map",
-        "status": "calibrated", "evaluated": True, "passed": True,
+        "status": "nominal_integrator_time", "evaluated": True, "passed": True,
         "time_basis": {
             "basis_id": "schema-openmm-block", "engine": "openmm", "coordinate": "simulation_block",
             "block_definition": "schema validation block", "physical_seconds_per_block": 1e-6,
             "mapping_provenance_ref": "schema-time-map",
         },
-        "calibration_method": "integrator product", "derivation": {"kind": "integrator_product", "timestep_seconds": 1e-9, "steps_per_block": 1000}, "standard_error_seconds_per_block": 0.0,
+        "calibration_method": "integrator_timestep_times_md_steps_per_block", "derivation": {"kind": "integrator_product", "timestep_seconds": 1e-9, "steps_per_block": 1000}, "standard_error_seconds_per_block": 0.0,
+        "cross_engine_rate_allowed": False,
     })
 
     gate = OpenChainTopologyGate.unavailable("three_closure_methods", "topology_preserving_baseline", "explicit_passage_execution")

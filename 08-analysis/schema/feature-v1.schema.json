@@ -94,6 +94,7 @@
         {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "none"}}},
         {"type": "object", "additionalProperties": false, "required": ["kind", "endpoint_force_pn"], "properties": {"kind": {"const": "constant_force"}, "endpoint_force_pn": {"type": "number", "exclusiveMinimum": 0}}},
         {"type": "object", "additionalProperties": false, "required": ["kind", "endpoint_separation_nm"], "properties": {"kind": {"const": "fixed_separation"}, "endpoint_separation_nm": {"type": "number", "exclusiveMinimum": 0}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "trap_separation_nm", "tether_stiffness_kj_per_mol_nm2"], "properties": {"kind": {"const": "harmonic_endpoint_tethers"}, "trap_separation_nm": {"type": "number", "exclusiveMinimum": 0}, "tether_stiffness_kj_per_mol_nm2": {"type": "number", "exclusiveMinimum": 0}}},
         {"type": "object", "additionalProperties": false, "required": ["kind", "body_force_pn"], "properties": {"kind": {"const": "curtain_field"}, "body_force_pn": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}}}
       ]
     }

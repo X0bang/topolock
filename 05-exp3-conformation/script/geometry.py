@@ -72,22 +72,22 @@ def _restraints(
     g = cfg["geometry"]
     span = int(g["tangent_span_beads"])
     contact = float(g["contact_distance_sigma"])
+    k_dist_start = float(g["distance_k_start_kbt_per_sigma2"])
     k_dist = float(g["distance_k_kbt_per_sigma2"])
     k_bend = float(g["bend_k_kbt_per_rad2"])
+    k_chiral_start = float(g["chirality_k_start_kbt"])
     k_chiral = float(g["chirality_k_kbt"])
-    bond_length = float(cfg["chain"]["bond_length_sigma"])
-
     if family == "random_globule":
         return []
     if family == "static_loop":
         return [
             {
                 "kind": "bond",
-                "atoms": [_id(gate + offset, n), _id(partner + offset, n)],
+                "atoms": [_id(gate, n), _id(partner, n)],
+                "k_start": k_dist_start,
                 "k": k_dist,
                 "target": contact,
             }
-            for offset in (-span, 0, span)
         ]
     if family == "local_bend":
         return [
@@ -99,26 +99,15 @@ def _restraints(
             }
         ]
     if family in {"forced_crossing", "mirrored_crossing"}:
-        half = span * bond_length
-        endpoint_distance = float(np.sqrt(2.0 * half * half + contact * contact))
         out: list[dict[str, Any]] = [
             {
                 "kind": "bond",
                 "atoms": [_id(gate, n), _id(partner, n)],
+                "k_start": k_dist_start,
                 "k": k_dist,
                 "target": contact,
             }
         ]
-        for goff in (-span, span):
-            for toff in (-span, span):
-                out.append(
-                    {
-                        "kind": "bond",
-                        "atoms": [_id(gate + goff, n), _id(partner + toff, n)],
-                        "k": k_dist,
-                        "target": endpoint_distance,
-                    }
-                )
         sign = -1.0 if family == "mirrored_crossing" else 1.0
         out.append(
             {
@@ -129,6 +118,7 @@ def _restraints(
                     _id(partner - span, n),
                     _id(partner + span, n),
                 ],
+                "k_start": k_chiral_start,
                 "k": k_chiral,
                 "target": sign * float(g["crossing_target_deg"]),
                 "multiplicity": 1,
@@ -144,7 +134,8 @@ def _fix_line(restraints: list[dict[str, Any]]) -> str | None:
     pieces = ["fix geometry all restrain"]
     for item in restraints:
         atoms = " ".join(str(v) for v in item["atoms"])
-        k = float(item["k"])
+        k_start = float(item.get("k_start", item["k"]))
+        k_stop = float(item["k"])
         target = float(item["target"])
         if item["kind"] == "bond":
             # r0stop is documented as optional, but it becomes syntactically
@@ -152,14 +143,18 @@ def _fix_line(restraints: list[dict[str, Any]]) -> str | None:
             # build then tries to parse the next ``bond`` as a float. Repeat
             # the target explicitly so multi-restraint fixes are unambiguous.
             pieces.append(
-                f"bond {atoms} {k:.17g} {k:.17g} {target:.17g} {target:.17g}"
+                f"bond {atoms} {k_start:.17g} {k_stop:.17g} "
+                f"{target:.17g} {target:.17g}"
             )
         elif item["kind"] == "angle":
-            pieces.append(f"angle {atoms} {k:.17g} {k:.17g} {target:.17g}")
+            pieces.append(
+                f"angle {atoms} {k_start:.17g} {k_stop:.17g} {target:.17g}"
+            )
         elif item["kind"] == "dihedral":
             mult = int(item.get("multiplicity", 1))
             pieces.append(
-                f"dihedral {atoms} {k:.17g} {k:.17g} {target:.17g} mult {mult}"
+                f"dihedral {atoms} {k_start:.17g} {k_stop:.17g} "
+                f"{target:.17g} mult {mult}"
             )
         else:
             raise ValueError(f"unknown restraint kind: {item['kind']!r}")
@@ -238,7 +233,7 @@ def prepare_geometry(
     separation = int(_contour_distance(partner, gate, n))
     loop_geometry = {
         "random_globule": "unconstrained_globule",
-        "static_loop": "parallel_slip_link_proxy",
+        "static_loop": "single_slip_link_contact",
         "local_bend": "local_bend_proxy",
         "forced_crossing": "near_contact_crossing_branch_a",
         "mirrored_crossing": "near_contact_crossing_branch_b",
@@ -261,7 +256,11 @@ def prepare_geometry(
         "base_geometry_hash": base_hash,
         "initial_geometry_hash": _coords_hash(coords),
         "restraints": restraints,
-        "restraint_lifecycle": "active during compression, equilibration, and production; reissued after restart",
+        "restraint_lifecycle": (
+            "active during compression, equilibration, and production; Kstart ramps "
+            "to Kstop within each LAMMPS run command and is reissued after restart; "
+            "feature frames occur at chunk ends where K=Kstop"
+        ),
         "symmetric_passage_rule": True,
         "passage_rule_uses_geometry": False,
         "setup_overlay_sha256": hashlib.sha256(setup_text.encode()).hexdigest(),

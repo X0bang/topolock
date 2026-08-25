@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import sys
 import unittest
+import json
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -10,10 +12,37 @@ import numpy as np
 STAGE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STAGE_DIR / "analysis"))
 
-from feature_contract import compute_features, constraint_energy, dihedral_angle
+from feature_contract import (
+    compute_features,
+    constraint_energy,
+    dihedral_angle,
+    update_analysis_manifest,
+)
 
 
 class FeatureTests(unittest.TestCase):
+    def test_analysis_manifest_records_and_updates_producers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            batch = Path(tmp) / "batch"
+            batch.mkdir()
+            source = batch / "source.py"
+            source.write_text("print(1)\n")
+            input_path = batch / "input.tsv"
+            input_path.write_text("x\n1\n")
+            output = batch / "output.json"
+            output.write_text("{}\n")
+            update_analysis_manifest(
+                batch,
+                producer="unit/v1",
+                sources={"source.py": source},
+                inputs={"input.tsv": input_path},
+                outputs={"output.json": output},
+            )
+            manifest = json.loads((batch / "analysis_manifest.json").read_text())
+            record = manifest["producers"]["unit/v1"]
+            self.assertEqual(record["outputs"]["output.json"]["size"], 3)
+            self.assertEqual(len(record["outputs"]["output.json"]["sha256"]), 64)
+
     def test_ranges_and_reflection_invariants(self) -> None:
         t = np.linspace(0, 2 * np.pi, 40, endpoint=False)
         coords = np.stack([8 * np.cos(t), 8 * np.sin(t), 0.4 * np.sin(3 * t)], axis=1)

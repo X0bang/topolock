@@ -1,0 +1,98 @@
+{
+  "analysis_code_files_sha256": {
+    "02-open-chain-polymer-calibration/analysis/numerical_stress_audit.py": "4158ac27b91231ee70869cdf8b3337d5e1a11116dac56edcc9009e96acc6b1ee",
+    "src/condensin_ii/calibration.py": "e8220824dd021a415d6deb9e89fad4b0e65cc4bae6d2e8bd996ff5c271f2f64c",
+    "src/condensin_ii/config.py": "0ad15f8585d827fa9cba3958a1a46f36b413d745307c78b968a4e05a36fd7e1e",
+    "src/condensin_ii/convergence.py": "480192d7f5faf0f528a4d4d97b41c7bfd6896da5d61c841abb99cbdcc7edfbe1",
+    "src/condensin_ii/crossing.py": "7825c08dbdb6c714fba0116b8adcad7a77c25cbf783edc8178cc8383adfd6ce0",
+    "src/condensin_ii/hdf5io.py": "53b53a6924c272fa07f868b039ea4a67e6d24e4cb50c8d660c2f06916a23b584",
+    "src/condensin_ii/numerical_safety.py": "646afedca755b0d2a100c63e15dcc8deea4be8795c0d935b8b636c60b64e8b2b"
+  },
+  "analysis_script_sha256": "4158ac27b91231ee70869cdf8b3337d5e1a11116dac56edcc9009e96acc6b1ee",
+  "cadence_halving": {
+    "coarse_crossings": 0,
+    "common_sample_count": 101,
+    "fine_crossings": 0,
+    "maximum_coordinate_difference_nm": 0.0,
+    "rms_coordinate_difference_nm": 0.0,
+    "trajectory_match": true
+  },
+  "coupled_readiness": false,
+  "kind": "phase1_numerical_stress_audit",
+  "no_crossing_300_tau_gate_evaluated": false,
+  "read_only": true,
+  "reasons": [],
+  "run_manifests_sha256": {
+    "cadence_half": "7d48e4440261166897ffd85dddbd970d11ad4b0337f8ff0a75416f2df01d6d6a",
+    "coarse": "7632ee81209c96d3b54bb64aa575f539ff5478d2d76317c59c3f44397be766e4",
+    "timestep_half": "675f50df35cd9d8c7658f40cf37cb2ecfc9e8e01ed8c965c87fbde008f0c8214"
+  },
+  "runs": {
+    "cadence_half": "G00-C0-shape-stress-cadence-half-200ps-r2",
+    "coarse": "G00-C0-shape-stress-coarse-200ps-r2",
+    "timestep_half": "G00-C0-shape-stress-timestep-half-200ps-r2"
+  },
+  "schema_version": 1,
+  "status": "pass",
+  "synthetic_detector_gate": {
+    "cadence_halving_consistent": true,
+    "coplanar_detected": true,
+    "near_miss_rejected": true,
+    "passed": true,
+    "time_reversal_consistent": true,
+    "transverse_detected": true
+  },
+  "timestep_halving": {
+    "coarse_persistence_length_nm": 60.455774525961985,
+    "half_timestep_persistence_length_nm": 61.51610924989637,
+    "observable_comparisons": {
+      "Q1_norm_nm": {
+        "absolute_difference": 0.07049935362618953,
+        "coarse_mean": 266.3262055068386,
+        "evaluated_metric": 0.0002647105398134743,
+        "half_timestep_mean": 266.25570615321243,
+        "limit": 0.1,
+        "passed": true,
+        "relative_difference": 0.0002647105398134743
+      },
+      "Q2_norm_nm": {
+        "absolute_difference": 0.017405063240602203,
+        "coarse_mean": 148.1324827429249,
+        "evaluated_metric": 0.00011749660113918196,
+        "half_timestep_mean": 148.1150776796843,
+        "limit": 0.1,
+        "passed": true,
+        "relative_difference": 0.00011749660113918196
+      },
+      "Q3_norm_nm": {
+        "absolute_difference": 0.029579691139815623,
+        "coarse_mean": 156.56791137779996,
+        "evaluated_metric": 0.00018888994285862212,
+        "half_timestep_mean": 156.59749106893977,
+        "limit": 0.1,
+        "passed": true,
+        "relative_difference": 0.00018888994285862212
+      },
+      "mean_adjacent_tangent_dot": {
+        "absolute_difference": 0.003030506757554452,
+        "coarse_mean": 0.8627401303203572,
+        "evaluated_metric": 0.003030506757554452,
+        "half_timestep_mean": 0.8657706370779117,
+        "limit": 0.02,
+        "passed": true,
+        "relative_difference": 0.0035003575170703474
+      },
+      "radius_of_gyration_nm": {
+        "absolute_difference": 0.052637218310906064,
+        "coarse_mean": 578.0242236170069,
+        "evaluated_metric": 9.106403531244213e-05,
+        "half_timestep_mean": 577.971586398696,
+        "limit": 0.05,
+        "passed": true,
+        "relative_difference": 9.106403531244213e-05
+      }
+    },
+    "relative_mean_bond_difference": 6.785335902517939e-06,
+    "relative_persistence_difference": 0.017236700058955178
+  }
+}

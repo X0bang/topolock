@@ -12,27 +12,34 @@
 > [`06`](../06-exp4-mutants/) / [`09`](../09-result/)。
 
 **状态：integration framework v1 已实现；仅 synthetic contract/replay 验证，尚无 real integrated
-scientific result。** 这里不是另一个 LAMMPS stage。10 当前工程基线为 `207 passed + 30 subtests`；
+scientific result。** 这里不是另一个 LAMMPS stage。10 最后文档化的 clean baseline 是
+`207 passed + 30 subtests`（2026-08-23）；当前 dirty tree 未按该计数重验，不能把旧基线当成最新结果。
 Phase 0 `r5` 的 CPU/software sub-gates 通过，但完整 gate 因无 visible CUDA device 仍失败。Phase 1
 三个 WLC convergence replicas 共 6000 blocks，0 crossing、0 bond-limit violation，但慢模时标和副本
 间不收敛，`selected_tau_blocks=null`；paired 10/5 fs pilot 只证明数值稳定，尚未通过 timestep-halving
-gate；Phase 3 仍只有 planning dry-run。没有同一 run/config 的 coupled
+gate；Phase 3 仍只有 planning dry-run。2026-08-24 新增的 fixed-end Metropolis crankshaft sampler、
+numerical-safety/convergence audit source/tests 与 200 ps/500k audits 正在开发。最新 numerical-stress
+audit 自报 pass，但 `no_crossing_300_tau_gate_evaluated=false` / `coupled_readiness=false`；500k r2
+shape audit 的 `mean_adjacent_tangent_dot` 仍失败（Rhat 1.521、bulk ESS 9.307、tail ESS 32.16），同样
+`coupled_readiness=false`。四个更长的 `3p5m` shape 目录只有 config/protocol/source snapshot，没有
+summary、manifest 或 checkpoint；当前也没有对应运行进程，不能算完成 evidence。它们尚未被 10 的正式
+gate/admission archive 接纳。没有同一 run/config 的 coupled
 polymer+motor+local-feature bundle，因此 real admission 正确地 fail closed。
 
 ## 已实现接口
 
 | 路径 | 接口 |
 |---|---|
-| [`schema/`](schema/) | feature、hazard、passage/timing event、provenance、topology、closure gate/evidence、stage-10 admission、time mapping 共 10 个 JSON Schema v1 |
+| [`schema/`](schema/) | feature、hazard、passage/timing event、provenance、topology、closure gate/evidence、stage-10 admission/time mapping 与 Phase-1 raw/convergence evidence，共 12 个 JSON Schema v1 |
 | [`contracts.py`](script/topolock_integration/contracts.py) | 跨字段语义、units/category、CTD/force 互斥验证 |
 | [`alignment.py`](script/topolock_integration/alignment.py) | explicit motor/CTD effective-block 对齐；resume overlap/gap/config/lineage 硬拒绝 |
 | [`provenance.py`](script/topolock_integration/provenance.py) | typed roles、source tree、safe path、resume checkpoint/RNG SHA-256 验证 |
-| [`hazard.py`](script/topolock_integration/hazard.py) | local `nu_pass`、parameter+feature uncertainty、strict OOD、physical-time conversion |
-| [`integration.py`](script/topolock_integration/integration.py) | verified provenance roots、counter RNG、immutable feature/model binding、explicit event |
-| [`topology.py`](script/topolock_integration/topology.py) | ring observer、evidence-backed three-closure gate、unavailable open-chain path |
+| [`hazard.py`](script/topolock_integration/hazard.py) | local `nu_pass`、parameter+feature uncertainty、marginal+joint OOD；cross-engine 默认拒绝 |
+| [`integration.py`](script/topolock_integration/integration.py) | sealed trust、CTD state machine、counter RNG、source-bound execution receipt/event；real fit 默认拒绝 |
+| [`topology.py`](script/topolock_integration/topology.py) | ring observer、live-provenance/source/state-bound three-closure gate、unavailable open-chain path |
 | [`level1.py`](script/topolock_integration/level1.py) | 03/04 reference-only loaders 与 recorded ring replay hook |
-| [`time_mapping.py`](script/topolock_integration/time_mapping.py) | typed、provenance-role-bound physical block-time calibration |
-| [`openchain.py`](script/topolock_integration/openchain.py) | 10 config/polymer/HDF5/event/provenance/typed-evidence audit 与 Phase 0/1/3 admission |
+| [`time_mapping.py`](script/topolock_integration/time_mapping.py) | nominal integrator-time contract；self-reported kinetic mapping 无条件拒绝 |
+| [`openchain.py`](script/topolock_integration/openchain.py) | 10 config/polymer/HDF5/event/provenance/raw evidence audit、exact motor replay 与 external-trust admission |
 
 所有 schema 使用独立 namespace；10 的 config schema v2 与 HDF5/event/metadata schema v1 不会被
 误当成同一个版本。real motor event 必须显式提供 `event_effective_md_block`，不能由 `event_id` 或
@@ -79,9 +86,11 @@ nu_pass(t) = f_local[rho(t), N_c(t), alpha(t), theta_G(t),
 - 05a 约束静态、受控 geometry response；
 - 05b 把 10 的动态 motor 构象投影到同一 feature schema；
 - 04 提供 CTD bridge 对 local enrichment、residence 与构象的修正；
-- 08 负责 time alignment、uncertainty propagation 和 out-of-domain rejection；v1 不做未声明的
-  interpolation。跨 engine rate 只在双方都有正的 `physical_seconds_per_block` 及可验证 mapping
-  provenance 时换算，否则拒绝，绝不把 LAMMPS block 与 OpenMM block 当成同一时间单位。
+- 08 负责 time alignment、uncertainty propagation 和 marginal/joint out-of-domain rejection；v1
+  不做未声明的 interpolation。`timestep × steps_per_block` 只产生
+  `nominal_integrator_time`，**不能**授权 LAMMPS→OpenMM rate conversion。跨 engine rate 还需独立
+  role-bound raw kinetic calibration、独立 configs/seeds、可重算 uncertainty 与 provenance。v1 尚未实现
+  该 admission path，因此 caller-supplied boolean/digest 即使格式正确也无条件拒绝。
 
 `nu_pass` 只回答“何时、何处尝试 passage”，不回答这次 passage 会造结还是解结。
 
@@ -111,9 +120,10 @@ k_knot(v_LE) = nu_pass(v_LE) * P_create(v_LE)
 
 ## 显式 global topology tracking
 
-每个候选 passage 必须记录发生前的全局状态、局部几何、执行操作和发生后的全局状态。拓扑后果
-由完整 polymer state 重新判定或由经过验证的 topology-preserving/event update 维护；不能由
-局部特征猜测。
+每个候选 passage 必须记录发生前的全局状态、局部几何、执行操作和发生后的全局状态。执行器必须
+返回 whole-chain state transition、覆盖 contour/operation/source/provenance 的 typed receipt；no-op
+或 self-asserted transition 被拒绝。拓扑后果由完整 polymer state 重新判定或由经过验证的
+topology-preserving/event update 维护；不能由局部特征猜测。
 
 最小 event record（feature snapshot 与 model artifact 均有 immutable digest）：
 
@@ -160,7 +170,9 @@ closed ring 可继续使用既有双实现交叉验证与 KymoKnot bottom-up loc
 [`tests/fixtures/`](tests/fixtures/) 中的数据全部标记为 `data_class=synthetic`；hazard coefficients
 只用于 exercise API，不是拟合结果。dry-run 使用仓内 bundled Level-1 小表，默认不依赖真实上游；
 `P_create`、`P_remove`、`B_topo` 的返回对象都写明 `runtime_transition_allowed=false`。输出同时含
-manifest 与可在目标目录内复核的 provenance，不产生科学图或结论。
+manifest、运行时代码/schema 与独立 verifier；复制 bundle 后可用 isolated Python 在不 import
+repository 的条件下复核。为避免跨 Python libm/float 差异伪装成 bitwise reproducibility，bundle
+明确锁定生成时 Python major.minor；不产生科学图或结论。
 
 从仓库根目录运行：
 
@@ -171,12 +183,13 @@ TOPOLOCK_RUN_REAL_LEVEL1=1 "${ANALYSIS_PY}" 08-analysis/tests/test_level1.py -v
 "${ANALYSIS_PY}" 08-analysis/script/validate_schemas.py
 dry_dir="$(mktemp -d /tmp/topolock-08.XXXXXX)"
 "${ANALYSIS_PY}" 08-analysis/script/dry_run.py --out "${dry_dir}/run"
+"${ANALYSIS_PY}" -I -B "${dry_dir}/run/verify_dry_run_bundle.py"
 bash tools/check_portability.sh
 git diff --check -- 08-analysis
 ```
 
-当前基线：**89 tests passed，1 个 real Level-1 optional test 默认 skip**；启用后 real 03 ring replay
-为 **13/13 passed**。10 个 schema、4 条 fixture feature、4 条 generated event 与 resolved refs 通过；
+当前基线：**150 tests total：149 passed，1 个 real Level-1 optional test 默认 skip**；启用后 real 03 ring replay
+为 **13/13 passed**。12 个 schema、4 条 fixture feature、4 条 generated event 与 resolved refs 通过；
 synthetic uninterrupted/segmented seeded
 replay 一致。summary 明确写
 `scientific_result=false`、`real_data.admitted=false`、`topology.status=unavailable`。
@@ -185,10 +198,19 @@ replay 一致。summary 明确写
 
 - **10**：必须输出同一 coupled run/config 的 resolved + canonical semantic config、source manifest、
   versioned polymer contract、polymer/LEF HDF5、local features、motor events、event timing、metadata、
-  `provenance.json`、manifest、typed Phase 0/1/3/time-mapping evidence 与 admission-gates；所有 typed
+  `provenance.json`、manifest、typed Phase 0/1/3/time-mapping evidence 与 admission-gates；Phase 1
+  还必须提供独立 C0 config、source snapshot、每 replica seed/raw diagnostics、convergence windows
+  与可重算 summary；Phase 0 raw device receipt 和 Phase 3 每 block receipt/CCD/bond diagnostics 也必须
+  可独立重算。所有 typed
   artifact roles、byte digests、run/config/source/chain identity 必须闭合。Phase 0/1/3、`>=300 tau_R`
-  no-crossing、CCD cadence/sensitivity、activation safety 和 physical time mapping 全通过；motor-only 与
-  polymer-only archive 禁止拼接。当前 10 archives 均因缺失 gate/artifact 正确地被拒绝。
+  no-crossing、CCD cadence/sensitivity、activation safety 和 nominal integrator-time contract 全通过；
+  若跨 engine 消费 hazard rate，另需 independent kinetic mapping。actual 17-column motor stream 必须按
+  Stage 10 state machine 精确 replay，且 HDF5 必须包含末端 interval boundary。motor-only 与
+  polymer-only archive 禁止拼接。Phase 1 的 stationarity/slow-mode gate 还必须通过跨 replica mean
+  agreement。`contract_valid` 不等于 `admissible`：最终 admission 还必须绑定由 integration consumer
+  提供的 external trust-policy digest、不可公开构造的 issuance seal 与未变化的 disk bytes；当前 10
+  archives 均因缺失 gate/artifact 正确地被拒绝。passage RNG seed 归属于 integration executor
+  provenance，不得注入 10 的已 admission provenance。
 - **05**：按 feature v1 导出 `rho,N_c,alpha,theta_G`、candidate contour pair、loop geometry、
   uncertainty 与 calibration/held-out role；不得用 global `phi` 冒充 production local density。
 - **06**：只消费冻结的 model/event/provenance artifacts；active/frozen、catalytic-dead、ΔCTD、
@@ -208,6 +230,8 @@ replay 一致。summary 明确写
 ## 仍缺失的 gates
 
 - 10 Phase 0 real-device CUDA、Phase 1 convergence/`>=300 tau_R` no-crossing 与 Phase 3 coupled pilot；
+- LAMMPS→OpenMM local-hazard rate 的 independent kinetic calibration；
+- 可从 whole-chain passage receipts/targets 确定性重建的 real hazard fitter 或独立 fit attestation；
 - 05 real multivariate local feature output；
 - explicit passage execution 对真实 whole-chain state 的实现与验证；
 - direct bridging、stochastic infinity、minimally interfering 三 closure；
@@ -230,7 +254,9 @@ probability/type 或 protease-resistant topology。crossing detector 的零事�
 
 ## 下一步唯一优先任务
 
-先在 10 对新的 equilibrium-like initializer 完成收敛/cadence/timestep 检查与 `>=300 tau_R`
-Phase 1 no-crossing production gate，再生成同一 `config_sha256`、带
+先在 10 完成四个独立、更长的 fixed-bond shape-sampler replicas，解决
+`mean_adjacent_tangent_dot` 的 Rhat/ESS 并产出 immutable manifests；该 shape gate 通过前不得进入
+staged FENE 或 Phase 3。随后才推进 cadence/timestep、`>=300 tau_R` Phase 1 no-crossing gate，并生成
+同一 `config_sha256`、带
 `event_effective_md_block` 的 Phase 3 coupled output。只有此后才实现 10→05→08 real adapter；
 现在继续拟合或生成科学图都会越过 upstream gate。

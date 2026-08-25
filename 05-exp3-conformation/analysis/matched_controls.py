@@ -26,6 +26,7 @@ sys.path.insert(0, str(STAGE_DIR / "script"))
 from topolock import paths  # noqa: E402
 
 import config as cfgmod  # noqa: E402
+from feature_contract import update_analysis_manifest  # noqa: E402
 
 
 def _read(path: Path) -> list[dict[str, str]]:
@@ -373,7 +374,10 @@ def main() -> int:
                     "rate_ratio": (s_count / s_exp) / (b_count / b_exp) if b_count else None,
                     "primary_zero": b_count == 0,
                     "paired_seed": int(sensitivity[0]["seed"]) == int(baseline[0]["seed"]),
-                    "interpretation": "independent rate-scale sensitivity; not a paired trajectory",
+                    "interpretation": (
+                        "same-seed paired dynamics; detector cadence is the only "
+                        "planned difference, with event identity audited separately"
+                    ),
                 }
             )
     report = {
@@ -405,6 +409,21 @@ def main() -> int:
     tmp = report_path.with_name(report_path.name + ".tmp")
     tmp.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     os.replace(tmp, report_path)
+    update_analysis_manifest(
+        batch_dir,
+        producer="matched_controls/v1",
+        sources={"analysis/matched_controls.py": HERE},
+        inputs={
+            "config.yaml": batch_dir / "config.yaml",
+            "features_v1.tsv": batch_dir / "features_v1.tsv",
+            "hazard_v1.tsv": batch_dir / "hazard_v1.tsv",
+        },
+        outputs={
+            "family_hazard_v1.tsv": batch_dir / "family_hazard_v1.tsv",
+            "matched_pairs_v1.tsv": batch_dir / "matched_pairs_v1.tsv",
+            "matched_control_report.json": report_path,
+        },
+    )
     print(json.dumps(report, indent=2, allow_nan=False))
     return 0 if control_events == 0 and report["mirror_parity_gate_pass"] is not False else 1
 

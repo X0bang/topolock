@@ -32,8 +32,10 @@ from .config import SimulationConfig, dump_config, load_config
 from .crossing import CrossingDiagnostics, CrossingEvent, detect_crossings
 from .hdf5io import PolymerTrajectory, write_polymer_trajectory
 from .initializer import initialize_self_avoiding_wlc
+from .equilibrium_runner import load_shape_sampler_final
 from .polymer import (
     create_polychrom_simulation,
+    derived_velocity_seed,
     geometry_from_config,
     model_from_config,
     u_shaped_chain,
@@ -330,6 +332,7 @@ def run_calibration_pilot(
     *,
     max_blocks: int | None = None,
     resume_from: str | Path | None = None,
+    initial_shape_run: str | Path | None = None,
 ) -> dict[str, Any]:
     """Run a bounded motor-off calibration and write non-overwriting artifacts.
 
@@ -354,9 +357,27 @@ def run_calibration_pilot(
     model = model_from_config(config)
     geometry = geometry_from_config(config)
 
+    if resume_from is not None and initial_shape_run is not None:
+        raise ValueError("resume_from and initial_shape_run are mutually exclusive")
     loaded_checkpoint = None
     if resume_from is None:
-        initial, initialization_metadata = _initialize_positions(config, model)
+        if initial_shape_run is None:
+            initial, initialization_metadata = _initialize_positions(config, model)
+        else:
+            initial, shape_metadata = load_shape_sampler_final(
+                initial_shape_run,
+                expected_config=config,
+            )
+            initialization_metadata = {
+                "method": "fixed_bond_canonical_shape_checkpoint",
+                "initialization_seed_consumed": False,
+                "shape_sampler": shape_metadata,
+                "equilibrium_claim": False,
+                "note": (
+                    "Shape degrees are sampled under fixed bonds; this Langevin "
+                    "stage restores FENE radial fluctuations and must pass drift gates."
+                ),
+            }
         start_block = 0
         part_index = 0
         accumulated_wall_before = 0.0
@@ -380,6 +401,10 @@ def run_calibration_pilot(
                 "resume output directory must be outside the immutable parent run"
             )
         progress = loaded_checkpoint.progress
+        if progress.crossing_events:
+            raise ValueError(
+                "cannot resume a fail-closed checkpoint that contains a crossing"
+            )
         start_block = progress.completed_block
         if blocks < start_block:
             raise ValueError(
@@ -440,6 +465,8 @@ def run_calibration_pilot(
     part_saved_positions = [previous.copy()]
     part_saved_blocks = [start_block]
     wall_start = time.perf_counter()
+    completed_block = start_block
+    terminated_on_crossing = False
     for block in range(start_block + 1, blocks + 1):
         save = block % config.dynamics.save_every_blocks == 0 or block == blocks
         result = simulation.do_block(config.dynamics.md_steps_per_block, save=save)
@@ -452,12 +479,43 @@ def run_calibration_pilot(
         )
         events.extend(interval_events)
         diagnostics.append((block - 1, interval_diagnostics))
+        completed_block = block
         if save:
             saved_positions.append(current.copy())
             saved_blocks.append(block)
             part_saved_positions.append(current.copy())
             part_saved_blocks.append(block)
         previous = current
+        if interval_events:
+            # A failure frame is always retained even when it lies between the
+            # configured trajectory-save blocks.  Commit exact Context/RNG and
+            # CCD continuity before stopping, so the failure is auditable but
+            # can never be resumed into a scientifically contaminated run.
+            if not save:
+                saved_positions.append(current.copy())
+                saved_blocks.append(block)
+                part_saved_positions.append(current.copy())
+                part_saved_blocks.append(block)
+            elapsed = accumulated_wall_before + (time.perf_counter() - wall_start)
+            save_phase1_checkpoint(
+                destination / "checkpoint",
+                context=simulation.context,
+                progress=Phase1Progress(
+                    completed_block=block,
+                    previous_positions_nm=previous,
+                    saved_positions_nm=np.asarray(saved_positions, dtype=np.float64),
+                    saved_md_blocks=np.asarray(saved_blocks, dtype=np.int64),
+                    crossing_events=tuple(events),
+                    crossing_diagnostics=tuple(diagnostics),
+                    initialization_metadata=initialization_metadata,
+                    accumulated_wall_seconds=elapsed,
+                    part_index=part_index,
+                ),
+                config_sha256=config_hash,
+                source_run_name=destination.name,
+            )
+            terminated_on_crossing = True
+            break
         if (
             block % config.output.checkpoint_every_blocks == 0
             or block == blocks
@@ -533,7 +591,7 @@ def run_calibration_pilot(
             "materialized_combined_trajectory": "polymer_trajectory.h5",
             "current_part": part_filename,
             "current_part_start_block": start_block,
-            "current_part_end_block": blocks,
+            "current_part_end_block": completed_block,
             "parent_checkpoint_manifest_sha256": parent_manifest_sha,
             "parent_run_name": parent_run_name,
             "contract": (
@@ -574,10 +632,16 @@ def run_calibration_pilot(
             "source_config_sha256": sha256_file(source),
             "canonical_config_sha256": sha256_file(canonical_config),
             "requested_blocks": blocks,
+            "completed_blocks": completed_block,
             "configured_blocks": config.dynamics.total_blocks,
-            "completed_md_steps": blocks * config.dynamics.md_steps_per_block,
+            "completed_md_steps": (
+                completed_block * config.dynamics.md_steps_per_block
+            ),
             "saved_frames_including_initial": len(positions),
             "seeds": asdict(config.seeds),
+            "derived_velocity_seed": derived_velocity_seed(
+                config.seeds.integrator_seed
+            ),
             "condition": asdict(config.condition),
             "initialization": initialization_metadata,
             "units": {
@@ -610,16 +674,21 @@ def run_calibration_pilot(
             "wall_seconds": wall_seconds,
             "current_part_wall_seconds": current_wall_seconds,
             "throughput_md_steps_per_second": (
-                blocks * config.dynamics.md_steps_per_block / wall_seconds
+                completed_block * config.dynamics.md_steps_per_block / wall_seconds
             ),
             "throughput_bead_steps_per_second": (
-                blocks * config.dynamics.md_steps_per_block * model.n_beads
+                completed_block * config.dynamics.md_steps_per_block * model.n_beads
                 / wall_seconds
             ),
             "requested_platform": config.platform.name,
             "actual_platform": actual_platform.getName(),
             "platform_properties": platform_properties,
             "production_gate_evaluated": False,
+            "fail_closed": {
+                "enabled": True,
+                "terminated_on_crossing": terminated_on_crossing,
+                "resume_allowed": not terminated_on_crossing,
+            },
         }
     )
     write_json(destination / "metadata.json", metadata)
@@ -627,13 +696,18 @@ def run_calibration_pilot(
     summary = {
         "schema_version": 1,
         "status": (
-            "resumed_pilot_complete"
-            if loaded_checkpoint is not None
-            else "pilot_complete"
+            "failed_crossing"
+            if terminated_on_crossing
+            else (
+                "resumed_pilot_complete"
+                if loaded_checkpoint is not None
+                else "pilot_complete"
+            )
         ),
         "output_directory": destination.name,
         "n_beads": model.n_beads,
-        "blocks": blocks,
+        "blocks": completed_block,
+        "requested_blocks": blocks,
         "saved_frames_including_initial": len(positions),
         "crossing_count": len(events),
         "bond_limit_violation_intervals": bond_limit_violations,
@@ -642,7 +716,20 @@ def run_calibration_pilot(
         "resumed": loaded_checkpoint is not None,
         "completed_from_block": start_block,
         "part_index": part_index,
+        "fail_closed": True,
     }
+    if terminated_on_crossing:
+        write_json(
+            destination / "termination.json",
+            {
+                "schema_version": 1,
+                "status": "failed_crossing",
+                "completed_block": completed_block,
+                "requested_blocks": blocks,
+                "crossing_events": [_jsonable(event) for event in interval_events],
+                "resume_allowed": False,
+            },
+        )
     write_json(destination / "summary.json", summary)
     write_json(destination / "manifest.json", artifact_manifest(destination))
     del simulation

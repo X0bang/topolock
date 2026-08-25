@@ -1,0 +1,85 @@
+{
+  "cadence_halving": {
+    "coarse_crossings": 0,
+    "common_sample_count": 101,
+    "fine_crossings": 0,
+    "maximum_coordinate_difference_nm": 23.157073974609375,
+    "rms_coordinate_difference_nm": 4.366027550032835,
+    "trajectory_match": false
+  },
+  "coupled_readiness": false,
+  "kind": "phase1_numerical_stress_audit",
+  "no_crossing_300_tau_gate_evaluated": false,
+  "read_only": true,
+  "reasons": [
+    "cadence-halving changed the matched stochastic trajectory"
+  ],
+  "runs": {
+    "cadence_half": "G00-C0-shape-stress-cadence-half-200ps-r1",
+    "coarse": "G00-C0-shape-stress-coarse-200ps-r1",
+    "timestep_half": "G00-C0-shape-stress-timestep-half-200ps-r1"
+  },
+  "schema_version": 1,
+  "status": "fail",
+  "synthetic_detector_gate": {
+    "cadence_halving_consistent": true,
+    "coplanar_detected": true,
+    "near_miss_rejected": true,
+    "passed": true,
+    "time_reversal_consistent": true,
+    "transverse_detected": true
+  },
+  "timestep_halving": {
+    "coarse_persistence_length_nm": 59.22366910052322,
+    "half_timestep_persistence_length_nm": 62.09078303612108,
+    "observable_comparisons": {
+      "Q1_norm_nm": {
+        "absolute_difference": 0.04276132209849948,
+        "coarse_mean": 266.0066867799215,
+        "evaluated_metric": 0.00016072697163461926,
+        "half_timestep_mean": 266.04944810202,
+        "limit": 0.1,
+        "passed": true,
+        "relative_difference": 0.00016072697163461926
+      },
+      "Q2_norm_nm": {
+        "absolute_difference": 0.24458496041859235,
+        "coarse_mean": 148.00174131619207,
+        "evaluated_metric": 0.001649855119932111,
+        "half_timestep_mean": 148.24632627661066,
+        "limit": 0.1,
+        "passed": true,
+        "relative_difference": 0.001649855119932111
+      },
+      "Q3_norm_nm": {
+        "absolute_difference": 0.016921318143175768,
+        "coarse_mean": 156.48123423692562,
+        "evaluated_metric": 0.00010813640514590704,
+        "half_timestep_mean": 156.46431291878244,
+        "limit": 0.1,
+        "passed": true,
+        "relative_difference": 0.00010813640514590704
+      },
+      "mean_adjacent_tangent_dot": {
+        "absolute_difference": 0.000176929143952953,
+        "coarse_mean": 0.86173728656385,
+        "evaluated_metric": 0.000176929143952953,
+        "half_timestep_mean": 0.8619142157078029,
+        "limit": 0.02,
+        "passed": true,
+        "relative_difference": 0.00020527465579351072
+      },
+      "radius_of_gyration_nm": {
+        "absolute_difference": 0.02546052033835622,
+        "coarse_mean": 577.8862145616845,
+        "evaluated_metric": 4.405607541107837e-05,
+        "half_timestep_mean": 577.9116750820228,
+        "limit": 0.05,
+        "passed": true,
+        "relative_difference": 4.405607541107837e-05
+      }
+    },
+    "relative_mean_bond_difference": 3.116198223818952e-05,
+    "relative_persistence_difference": 0.046176160057925686
+  }
+}

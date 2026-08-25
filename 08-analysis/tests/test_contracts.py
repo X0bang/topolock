@@ -38,6 +38,7 @@ class FeatureContractTests(unittest.TestCase):
     def test_force_protocols_are_mutually_classified(self):
         self.assertEqual(validate_force_protocol({"kind": "constant_force", "endpoint_force_pn": 0.07})["kind"], "constant_force")
         self.assertEqual(validate_force_protocol({"kind": "fixed_separation", "endpoint_separation_nm": 1000.0})["kind"], "fixed_separation")
+        self.assertEqual(validate_force_protocol({"kind": "harmonic_endpoint_tethers", "trap_separation_nm": 1000.0, "tether_stiffness_kj_per_mol_nm2": 0.1})["kind"], "harmonic_endpoint_tethers")
         self.assertEqual(validate_force_protocol({"kind": "curtain_field", "body_force_pn": [0.1, 0.0, 0.0]})["kind"], "curtain_field")
         with self.assertRaises(ContractError):
             validate_force_protocol({"kind": "constant_force", "endpoint_force_pn": 0.07, "endpoint_separation_nm": 1000.0})

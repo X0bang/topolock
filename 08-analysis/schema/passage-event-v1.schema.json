@@ -4,7 +4,7 @@
   "title": "TopoLock explicit passage candidate/event v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["$schema", "event_id", "run_id", "config_sha256", "chain_id", "data_class", "segment_id", "frame_index", "md_block", "contour_indices", "hazard", "hazard_sha256", "rng", "executed", "execution", "topology_before", "topology_after", "feature_record_id", "feature_snapshot", "feature_record_sha256", "feature_provenance_ref", "model_id", "model_artifact_sha256", "model_provenance_ref", "calibration_provenance_ref"],
+  "required": ["$schema", "event_id", "run_id", "config_sha256", "chain_id", "data_class", "segment_id", "frame_index", "md_block", "contour_indices", "hazard", "hazard_sha256", "rng", "executed", "execution", "topology_before", "topology_after", "feature_record_id", "feature_snapshot", "feature_record_sha256", "feature_provenance_ref", "model_id", "model_artifact_sha256", "model_provenance_ref", "calibration_provenance_ref", "stage10_trust_policy_sha256"],
   "properties": {
     "$schema": {"const": "urn:topolock:integration:passage-event:v1"},
     "event_id": {"type": "string", "minLength": 1}, "run_id": {"type": "string", "minLength": 1},
@@ -14,17 +14,17 @@
     "hazard": {"type": "object", "additionalProperties": false, "required": ["nu_pass_per_block", "ci95_per_block", "attempt_probability", "attempt_probability_ci95", "domain_status", "domain_mask", "domain_reasons", "uncertainty_method", "time_basis_id", "model_time_basis_id", "time_conversion_factor", "time_mapping_relative_variance", "time_mapping_uncertainty_refs"], "properties": {"nu_pass_per_block": {"type": "number", "minimum": 0}, "ci95_per_block": {"$ref": "#/$defs/nonnegativeInterval"}, "attempt_probability": {"type": "number", "minimum": 0, "maximum": 1}, "attempt_probability_ci95": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0, "maximum": 1}}, "domain_status": {"const": "in_domain"}, "domain_mask": {"type": "object", "minProperties": 1, "additionalProperties": {"const": true}}, "domain_reasons": {"type": "array", "maxItems": 0}, "uncertainty_method": {"type": "string", "minLength": 1}, "time_basis_id": {"type": "string", "minLength": 1}, "model_time_basis_id": {"type": "string", "minLength": 1}, "time_conversion_factor": {"type": "number", "exclusiveMinimum": 0}, "time_mapping_relative_variance": {"type": "number", "minimum": 0}, "time_mapping_uncertainty_refs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}}},
     "hazard_sha256": {"$ref": "#/$defs/digest"},
     "rng": {"type": "object", "additionalProperties": false, "required": ["algorithm", "seed", "counter_key", "draw"], "properties": {"algorithm": {"const": "sha256-counter-v1"}, "seed": {"type": "integer", "minimum": 0}, "counter_key": {"type": "string", "minLength": 1}, "draw": {"type": "number", "minimum": 0, "exclusiveMaximum": 1}}},
-    "executed": {"type": "boolean"}, "execution": {"type": "object", "additionalProperties": false, "required": ["engine", "operation_id", "status"], "properties": {"engine": {"type": "string", "minLength": 1}, "operation_id": {"type": "string", "minLength": 1}, "status": {"enum": ["executed", "passage_off", "not_selected"]}}},
+    "executed": {"type": "boolean"}, "execution": {"type": "object", "additionalProperties": false, "required": ["engine", "operation_id", "status", "executor_implementation_id", "executor_source_sha256", "executor_provenance_ref", "whole_chain_before_sha256", "whole_chain_after_sha256", "receipt", "receipt_sha256"], "properties": {"engine": {"type": "string", "minLength": 1}, "operation_id": {"type": "string", "minLength": 1}, "status": {"enum": ["executed", "passage_off", "not_selected"]}, "executor_implementation_id": {"type": "string", "minLength": 1}, "executor_source_sha256": {"$ref": "#/$defs/digest"}, "executor_provenance_ref": {"type": "string", "minLength": 1}, "whole_chain_before_sha256": {"$ref": "#/$defs/digest"}, "whole_chain_after_sha256": {"$ref": "#/$defs/digest"}, "receipt": {"type": ["object", "null"]}, "receipt_sha256": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]} }},
     "topology_before": {"$ref": "urn:topolock:integration:topology-state:v1"}, "topology_after": {"$ref": "urn:topolock:integration:topology-state:v1"},
     "feature_record_id": {"type": "string", "minLength": 1}, "feature_snapshot": {"$ref": "urn:topolock:integration:feature:v1"},
     "feature_record_sha256": {"$ref": "#/$defs/digest"}, "feature_provenance_ref": {"type": "string", "minLength": 1},
-    "model_id": {"type": "string", "minLength": 1}, "model_artifact_sha256": {"$ref": "#/$defs/digest"}, "model_provenance_ref": {"type": "string", "minLength": 1}, "calibration_provenance_ref": {"type": "string", "minLength": 1}
+    "model_id": {"type": "string", "minLength": 1}, "model_artifact_sha256": {"$ref": "#/$defs/digest"}, "model_provenance_ref": {"type": "string", "minLength": 1}, "calibration_provenance_ref": {"type": "string", "minLength": 1}, "stage10_trust_policy_sha256": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]}
   },
   "allOf": [
     {
       "if": {"properties": {"executed": {"const": true}}},
-      "then": {"properties": {"execution": {"properties": {"status": {"const": "executed"}}}}},
-      "else": {"properties": {"execution": {"properties": {"status": {"enum": ["passage_off", "not_selected"]}}}}}
+      "then": {"properties": {"execution": {"properties": {"status": {"const": "executed"}, "receipt": {"type": "object"}, "receipt_sha256": {"$ref": "#/$defs/digest"}}}}},
+      "else": {"properties": {"execution": {"properties": {"status": {"enum": ["passage_off", "not_selected"]}, "receipt": {"type": "null"}, "receipt_sha256": {"type": "null"}}}}}
     }
   ],
   "$defs": {"digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "nonnegativeInterval": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}}}

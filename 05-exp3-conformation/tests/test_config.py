@@ -39,6 +39,12 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finite"):
             config.validate_config(bad)
 
+    def test_restraint_start_must_not_exceed_stop(self) -> None:
+        bad = copy.deepcopy(self.cfg)
+        bad["geometry"]["distance_k_start_kbt_per_sigma2"] = 41.0
+        with self.assertRaisesRegex(ValueError, "Kstart"):
+            config.validate_config(bad)
+
 
 if __name__ == "__main__":
     unittest.main()

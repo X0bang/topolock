@@ -406,7 +406,8 @@ class SeedSettings:
         names = ("initialization_seed", "integrator_seed", "motor_seed")
         values = tuple(getattr(self, name) for name in names)
         for name, value in zip(names, values, strict=True):
-            _require_int(f"seeds.{name}", value, minimum=0)
+            minimum = 1 if name == "integrator_seed" else 0
+            _require_int(f"seeds.{name}", value, minimum=minimum)
         if len(set(values)) != len(values):
             raise ConfigError("seeds must use distinct values for independent random streams")
 

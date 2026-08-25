@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import numpy as np
 import openmm
 from openmm import unit
@@ -10,6 +11,7 @@ from condensin_ii.polymer import (
     PolymerModel,
     build_open_chain_system,
     create_polychrom_simulation,
+    derived_velocity_seed,
     create_context,
     make_integrator,
     positions_from_context,
@@ -167,3 +169,35 @@ def test_polychrom_lifecycle_runs_project_forces(model):
     assert result["block"] == 0
     assert np.isfinite(result["pos"]).all()
     assert simulation.context.getPlatform().getName() == "Reference"
+
+
+@pytest.mark.integration
+def test_seeded_velocity_initialization_and_block_partition_are_exact(model):
+    positions = straight_chain(model)
+    one_block = create_polychrom_simulation(
+        model,
+        positions,
+        platform_name="Reference",
+        integrator_seed=654,
+    )
+    # OpenMM does not promise identical stochastic streams for two independently
+    # active Contexts with the same seed.  Save an instantiated stream, finish
+    # the direct branch, destroy its Context, then restore the paired branch.
+    one_block.do_block(5, save=False)
+    checkpoint = one_block.context.createCheckpoint()
+    direct = one_block.do_block(10, save=False)
+    del one_block
+    gc.collect()
+    two_blocks = create_polychrom_simulation(
+        model,
+        positions,
+        platform_name="Reference",
+        integrator_seed=654,
+    )
+    two_blocks.context.loadCheckpoint(checkpoint)
+    two_blocks.do_block(5, save=False)
+    partitioned = two_blocks.do_block(5, save=False)
+
+    np.testing.assert_array_equal(direct["pos"], partitioned["pos"])
+    assert derived_velocity_seed(654) == derived_velocity_seed(654)
+    assert derived_velocity_seed(654) != derived_velocity_seed(655)

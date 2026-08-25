@@ -32,6 +32,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--max-blocks", type=int)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--initial-shape-run", type=Path)
     args = parser.parse_args()
 
     config = load_config(args.config)
@@ -42,7 +43,10 @@ def main() -> int:
     if output is None:
         output = PROJECT_ROOT / config.output.directory / config.output.run_name
     summary = run_calibration_pilot(
-        args.config, output, max_blocks=args.max_blocks
+        args.config,
+        output,
+        max_blocks=args.max_blocks,
+        initial_shape_run=args.initial_shape_run,
     )
     print(json.dumps(summary, indent=2, sort_keys=True))
     return 0

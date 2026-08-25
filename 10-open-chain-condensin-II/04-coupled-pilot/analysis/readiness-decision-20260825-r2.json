@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "kind": "phase3_coupled_readiness_decision",
+  "decision_date": "2026-08-25",
+  "status": "bounded_one_cycle_kernel_passed_production_not_authorized",
+  "bounded_one_cycle_pilot_completed": true,
+  "short_multi_cycle_pilot_authorized": false,
+  "coupled_production_authorized": false,
+  "gates": {
+    "phase0_real_device_cuda": {"status": "pass_with_recorded_nvrtc_12_6_preload"},
+    "equilibrium_initialization": {
+      "status": "pass",
+      "canonical_shape_replicas": 4,
+      "moves_per_replica": 8000000,
+      "fene_burnin_replicas": 4,
+      "picoseconds_per_replica": 1000
+    },
+    "targeted_collision_replacement": {
+      "status": "pass",
+      "trials": 600,
+      "crossings": 0,
+      "zero_failure_upper95_per_timestep": 0.00993608194445772,
+      "replaces_infeasible_passive_300_tau_r_exposure": true
+    },
+    "runtime_crossing_policy": {
+      "status": "pass",
+      "policy": "fail closed, save failure frame/checkpoint/manifest, reject resume"
+    },
+    "energy_limited_microstep_response": {
+      "status": "pass",
+      "selected_equilibrium_length_nm": 14.0,
+      "selected_stiffness_kj_per_mol_nm2": 1.0,
+      "selected_response_blocks_per_microstep": 40,
+      "crossfade_blocks_per_microstep": 10,
+      "replicas": 4,
+      "crossings": 0,
+      "maximum_positive_parameter_work_kbt": 4.714,
+      "work_budget_kbt": 40.0
+    },
+    "full_100bp_one_cycle_executor": {
+      "status": "pass",
+      "replicas": 4,
+      "microsteps_per_replica": 5,
+      "crossings": 0,
+      "maximum_bond_length_nm": 6.944936458966967,
+      "maximum_positive_parameter_work_kbt": 11.755198437168229
+    },
+    "matched_response_controls": {
+      "status": "pass_engineering_probe",
+      "replicas_per_condition": 4,
+      "active_final_virtual_anchor_mean_nm": 14.331885108591793,
+      "static_bridge_mean_nm": 37.65675178976843,
+      "passive_mean_nm": 36.223005985121674,
+      "loop_rg_claim_validated": false,
+      "held_out_validation": false
+    },
+    "multi_cycle_checkpoint_resume": {"status": "not_implemented", "passed": false},
+    "physical_time_mapping_and_motor_cadence": {
+      "status": "dimensionless_only",
+      "physical_mapping_frozen": false
+    }
+  },
+  "blocking_reasons": [
+    "The validated one-cycle kernel does not yet provide exact multi-cycle checkpoint/resume.",
+    "The complete C0/C1/C2/E1/E2/E3 multi-cycle condition matrix has not run.",
+    "Physical time mapping is not frozen; 535 bp/s remains a held-out comparison rather than an imposed cadence.",
+    "The CUDA 12.6 preload is validated, but the CUDA 12.9 dependency lock has not been rebuilt."
+  ],
+  "evidence": {
+    "targeted_collision_manifest": {
+      "path": "02-open-chain-polymer-calibration/outfile/G00-C0-directed-collision-matrix-600-r1/manifest.json",
+      "sha256": "ef880d9aa9a45894618d0d788dd9e230553bc5e836df711d0d244eb52718c875"
+    },
+    "microstep_response_manifest": {
+      "path": "04-coupled-pilot/outfile/bridge-microstep-response-grid-r2/manifest.json",
+      "sha256": "aa84069b2697c98c4497e46ef96d73b7ef8a0ece87b24815fa4c292711e31307"
+    },
+    "full_cycle_manifest": {
+      "path": "04-coupled-pilot/outfile/full-100bp-cycle-4rep-r1/manifest.json",
+      "sha256": "726ed25fcb394d1bf85359e3fde4f15f02b1d0f469304db0bcd0aa02195695ce"
+    },
+    "matched_controls_manifest": {
+      "path": "04-coupled-pilot/outfile/full-100bp-cycle-matched-controls-4rep-r1/manifest.json",
+      "sha256": "66b94307c30b15e6a44c50959f25c57b782a4a5d33921ab89f96a815e687987f"
+    }
+  },
+  "interpretation": "A bounded, dimensionless one-cycle coupled executor kernel is validated. This is real coupled MD, but it is neither a multi-cycle extrusion experiment nor production kinetics."
+}

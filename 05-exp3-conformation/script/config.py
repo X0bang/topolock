@@ -60,10 +60,12 @@ _EXPECTED: dict[str, object] = {
         "partner_min_sep_beads": None,
         "tangent_span_beads": None,
         "contact_distance_sigma": None,
+        "distance_k_start_kbt_per_sigma2": None,
         "distance_k_kbt_per_sigma2": None,
         "bend_target_deg": None,
         "bend_k_kbt_per_rad2": None,
         "crossing_target_deg": None,
+        "chirality_k_start_kbt": None,
         "chirality_k_kbt": None,
     },
     "control": {"topo_off_families": None, "replicas": None},
@@ -198,11 +200,17 @@ def validate_config(cfg: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("geometry.partner_min_sep_beads must be less than n_beads/2")
     for key in (
         "contact_distance_sigma",
+        "distance_k_start_kbt_per_sigma2",
         "distance_k_kbt_per_sigma2",
         "bend_k_kbt_per_rad2",
+        "chirality_k_start_kbt",
         "chirality_k_kbt",
     ):
         _positive_float(geometry[key], f"geometry.{key}")
+    if geometry["distance_k_start_kbt_per_sigma2"] > geometry["distance_k_kbt_per_sigma2"]:
+        raise ValueError("geometry distance Kstart must not exceed Kstop")
+    if geometry["chirality_k_start_kbt"] > geometry["chirality_k_kbt"]:
+        raise ValueError("geometry chirality Kstart must not exceed Kstop")
     for key in ("bend_target_deg", "crossing_target_deg"):
         val = _positive_float(geometry[key], f"geometry.{key}")
         if not 0.0 < val < 180.0:

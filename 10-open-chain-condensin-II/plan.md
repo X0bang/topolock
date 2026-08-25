@@ -7,7 +7,7 @@
 <!-- Agent 必读 -->
 
 > 调研日期：2026-08-23  
-> 当前状态：**设计、环境锁定与 Phase 0–2 软件骨架已完成；Phase 1 bounded diagnostics 已运行但未达到科学 calibration，尚未运行 coupled pilot 或生产模拟**  
+> 当前状态：**Phase 0–2、G00/C0 equilibrium initialization、directed collision gate 与 energy-limited one-cycle Phase 3 kernel 已通过；已运行 bounded coupled MD，但 multi-cycle checkpoint/resume、完整 condition matrix 与 physical time mapping 未完成，production 未授权**
 > 目标平台：OpenMM + polychrom  
 > 名词约定：本文 `CII` / `condensin II` 指 **human condensin II**；`TopoII` 才指
 > topoisomerase II。
@@ -207,16 +207,20 @@ statistical sanity check，而不是要求 chaotic trajectory 逐帧相同。
 5. 每个 run metadata 记录 OpenMM version、polychrom SHA、Platform properties、GPU name、
    seed 与 git commit。
 
-2026-08-23 的完整 test baseline 为 `207 passed, 30 subtests passed`。Phase 0 `r5` 已归档：
-Reference/CPU、fixed-bond、inactive-bond null-equivalence、HDF5 与 exact provenance sub-gates
-通过；CUDA 因当前 sandbox `no_visible_cuda_device` 尚未 real-device verify，因此完整 Phase 0
-gate 正确保持 fail。Phase 2 的 schema-v2 replay archive 为 `mixed_rep00-schema2-r1`。
-Phase 1 的 20/1000-block diagnostics 均无 crossing 或 bond-limit violation，但 100 ps 后
-拟合 persistence length 仍为 `51,770 nm`（目标 `50 nm`），证明 U 初态未平衡；其
-`tau_R≈69 blocks` 不可作为 production exposure 标尺。Phase 3 coupled pilot 仍须在修复
-initializer、通过收敛 gate 与 real-device CUDA gate 后单独执行和归档。WLC initializer
-现已实现；3 个 2000-block replicas 合计 6000 blocks 且 artifact gates 全过，但 Q1–Q3/Rg
-window/replica convergence audit 返回 `selected_tau_blocks=null`，所以 Phase 1 仍未通过。
+2026-08-25 的完整 test baseline 为 `229 passed, 30 subtests passed`。Phase 0 real-device
+`r7` 已归档：Reference/CPU/CUDA、fixed-bond、inactive-bond null-equivalence、HDF5 与 exact
+provenance gates 全部通过。`r6` 保留了未加 preload 时的
+`CUDA_ERROR_UNSUPPORTED_PTX_VERSION (222)`；原因是 locked NVRTC 12.9 超过 driver 560
+支持的 CUDA 12.6，`r7` 以逐二进制 hash 记录的系统 NVRTC 12.6 preload 通过。该 workaround
+尚不等于 dependency lock 已重建。Phase 2 的 schema-v2 replay archive 为
+`mixed_rep00-schema2-r1`。
+早期 20/1000-block diagnostics 揭示 deterministic U initializer bias；其 `tau_R≈69 blocks`
+不可作为 production exposure 标尺。现已用 fixed-end canonical sampler 解决该问题：`4×8M`
+shape audit 全部通过，随后 `4×1 ns` FENE Langevin burn-in 也以 0 crossing、0 bond-limit
+violation 通过。正式 numerical stress gate 另行通过 injected crossing、cadence halving 与
+timestep halving。但 physical relaxation time 仍未选择，预设 `300 tau_R` Poisson exposure
+仍未评估；Phase 3 runtime 也尚未实现 capture recheck/stiffness ramp。因此通过的是
+equilibrium initialization，不是 coupled/production readiness。
 Phase 1 runner 已接入 transactional checkpoint/exact resume：父 run 只读、child 新目录、
 integrator RNG 与 CCD interval 连续，并同时保留 nonexact portable fallback 与 HDF5 part lineage。
 

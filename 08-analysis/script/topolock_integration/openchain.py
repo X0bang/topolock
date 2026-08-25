@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import csv
+from dataclasses import dataclass, field
 import json
 import math
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Mapping
-
-import yaml
 
 from .alignment import align_motor_events_to_frames
 from .contracts import ADMISSION_SCHEMA, EVENT_TIMING_SCHEMA, FEATURE_SCHEMA, TIME_MAPPING_SCHEMA, validate_feature_record
@@ -20,6 +20,7 @@ PHASE0_SCHEMA = "urn:topolock:stage10:evidence:phase0:v1"
 PHASE1_SCHEMA = "urn:topolock:stage10:evidence:phase1:v1"
 PHASE3_SCHEMA = "urn:topolock:stage10:evidence:phase3:v1"
 POLYMER_SCHEMA = "urn:topolock:stage10:polymer-contract:v1"
+PHASE1_MAX_RELATIVE_MEAN_TOLERANCE = 0.05
 
 REQUIRED_COUPLED_ARTIFACTS = frozenset({
     "admission-gates.json", "config.resolved.yaml", "config.semantic.json",
@@ -30,6 +31,8 @@ REQUIRED_COUPLED_ARTIFACTS = frozenset({
     "phase1-evidence.json", "phase3-evidence.json", "time-mapping-evidence.json",
     "phase1-raw-diagnostics.json", "phase1-convergence-windows.json",
     "phase1-source-manifest.json",
+    "phase0-device-report.json", "phase0-device-smoke.log",
+    "phase3-block-receipts.json",
     "provenance.json",
 })
 
@@ -46,8 +49,119 @@ REQUIRED_ROLES = {
     "phase1_raw_diagnostics": "phase1-raw-diagnostics.json",
     "phase1_convergence_windows": "phase1-convergence-windows.json",
     "phase1_source_manifest": "phase1-source-manifest.json",
+    "phase0_device_report": "phase0-device-report.json",
+    "phase0_device_smoke_log": "phase0-device-smoke.log",
+    "phase3_block_receipts": "phase3-block-receipts.json",
     "time_mapping": "time-mapping-evidence.json",
 }
+
+_ATTESTATION_ISSUANCE_TOKEN = object()
+
+
+@dataclass(frozen=True, init=False)
+class Stage10AdmissionAttestation:
+    """Immutable result of internal validation plus an external trust decision."""
+
+    run_id: str
+    config_sha256: str
+    polymer_contract_sha256: str
+    chain_id: str
+    source_tree_sha256: str
+    feature_source_tree_sha256: str
+    producer_identity: str
+    trusted_output_root: str
+    run_root: str
+    manifest_sha256: str
+    provenance_sha256: str
+    feature_stream_sha256: str
+    feature_provenance_sha256: str
+    time_basis_id: str
+    nominal_integrator_seconds_per_block: float
+    cross_engine_rate_allowed: bool
+    force_protocol: str
+    trust_policy_sha256: str
+    evidence_sha256: Mapping[str, str]
+    _issuance_seal: object = field(repr=False, compare=False)
+
+    @classmethod
+    def _issue(cls, *, _token: object, **values: Any) -> "Stage10AdmissionAttestation":
+        """Issue only after a complete audit and an external trust-policy decision."""
+
+        if _token is not _ATTESTATION_ISSUANCE_TOKEN:
+            raise GateError("Stage-10 attestations can only be issued by the admission audit")
+        expected = set(cls.__annotations__) - {"_issuance_seal"}
+        if set(values) != expected:
+            raise GateError(f"Stage-10 attestation fields mismatch: {sorted(set(values) ^ expected)}")
+        instance = object.__new__(cls)
+        for name, value in values.items():
+            if name == "evidence_sha256":
+                value = MappingProxyType(dict(value))
+            object.__setattr__(instance, name, value)
+        object.__setattr__(instance, "_issuance_seal", _ATTESTATION_ISSUANCE_TOKEN)
+        return instance
+
+    def validate_issuance_and_current_bytes(self) -> None:
+        """Reject fabricated attestations and any post-audit mutation of admitted bytes."""
+
+        if getattr(self, "_issuance_seal", None) is not _ATTESTATION_ISSUANCE_TOKEN:
+            raise GateError("Stage-10 admission attestation was not issued by the admission audit")
+        try:
+            trusted = Path(self.trusted_output_root).resolve(strict=True)
+            run = Path(self.run_root).resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            raise GateError(f"admitted Stage-10 roots are no longer resolvable: {exc}") from exc
+        if not trusted.is_dir() or run == trusted or not run.is_relative_to(trusted) or Path(self.run_root).is_symlink():
+            raise GateError("admitted Stage-10 root no longer satisfies the external trust boundary")
+        expected_policy = sha256_bytes(canonical_json({
+            "schema_version": 1, "trusted_output_root": str(trusted),
+            "expected_source_tree_sha256": self.source_tree_sha256,
+            "expected_producer_identity": self.producer_identity,
+        }).encode("utf-8"))
+        if self.trust_policy_sha256 != expected_policy:
+            raise GateError("Stage-10 attestation trust-policy digest is not derivable")
+        # Rehash every file named by the admitted manifest, not just the small
+        # evidence subset duplicated in this capability object.
+        verify_stage10_manifest(run)
+        current = {
+            "manifest.json": self.manifest_sha256,
+            "provenance.json": self.provenance_sha256,
+            "local_features.jsonl": self.feature_stream_sha256,
+            **dict(self.evidence_sha256),
+        }
+        for relative, expected_sha256 in current.items():
+            path = run / relative
+            if not path.is_file() or path.is_symlink() or sha256_file(path) != expected_sha256:
+                raise GateError(f"admitted Stage-10 artifact changed after audit: {relative}")
+
+    def validate_for_features(
+        self, *, run_id: str, config_sha256: str, chain_id: str,
+        feature_stream_sha256: str, feature_provenance_sha256: str,
+        polymer_contract_sha256: str, source_tree_sha256: str,
+        feature_source_tree_sha256: str, time_basis_id: str,
+    ) -> None:
+        """Reject a replay input whose lineage differs from this admission decision."""
+        expected = {
+            "run_id": self.run_id, "config_sha256": self.config_sha256,
+            "chain_id": self.chain_id,
+            "feature_stream_sha256": self.feature_stream_sha256,
+            "feature_provenance_sha256": self.feature_provenance_sha256,
+            "polymer_contract_sha256": self.polymer_contract_sha256,
+            "source_tree_sha256": self.source_tree_sha256,
+            "feature_source_tree_sha256": self.feature_source_tree_sha256,
+            "time_basis_id": self.time_basis_id,
+        }
+        actual = {
+            "run_id": run_id, "config_sha256": config_sha256,
+            "chain_id": chain_id, "feature_stream_sha256": feature_stream_sha256,
+            "feature_provenance_sha256": feature_provenance_sha256,
+            "polymer_contract_sha256": polymer_contract_sha256,
+            "source_tree_sha256": source_tree_sha256,
+            "feature_source_tree_sha256": feature_source_tree_sha256,
+            "time_basis_id": time_basis_id,
+        }
+        mismatches = sorted(name for name in expected if actual[name] != expected[name])
+        if mismatches:
+            raise GateError(f"Stage-10 admission attestation lineage mismatch: {mismatches}")
 
 
 def _digest(value: Any, name: str) -> str:
@@ -128,6 +242,10 @@ def verify_stage10_manifest(run_dir: str | Path) -> dict[str, Any]:
 def _load_config(path: Path) -> tuple[dict[str, Any], str, int]:
     """Mirror Stage-10 schema-v2 validation and its asdict-equivalent hash."""
     try:
+        import yaml
+    except ImportError as exc:
+        raise GateError("Stage-10 YAML admission requires PyYAML") from exc
+    try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise GateError(f"cannot load resolved Stage-10 config: {exc}") from exc
@@ -202,7 +320,7 @@ def _load_config(path: Path) -> tuple[dict[str, Any], str, int]:
     if geometry["geometry_id"] not in {"G00", "G10", "G01", "G11"} or not isinstance(geometry["plane_enabled"], bool):
         raise GateError("invalid geometry id/plane switch")
     _number(geometry["endpoint_separation_nm"], "endpoint_separation_nm", positive=True)
-    endpoint_tether = _number(geometry["endpoint_tether_k_kj_per_mol_nm2"], "endpoint_tether_k", positive=True)
+    endpoint_tether = _number(geometry["endpoint_tether_k_kj_per_mol_nm2"], "endpoint_tether_k", minimum=0)
     plane_k = _number(geometry["plane_k_kj_per_mol_nm2"], "plane_k", minimum=0)
     endpoint_force = _number(geometry["endpoint_constant_force_pn"], "endpoint_constant_force", minimum=0)
     if endpoint_force > 0 and endpoint_tether > 0:
@@ -302,17 +420,221 @@ def _provenance(root: Path, manifest_files: Mapping[str, Any]) -> dict[str, Any]
     return provenance
 
 
+def _bound_dynamic_artifact(
+    root: Path, manifest_files: Mapping[str, Any], provenance: Mapping[str, Any],
+    relative: Any, digest: Any, *, label: str,
+) -> Path:
+    if not isinstance(relative, str) or not relative:
+        raise GateError(f"{label} artifact path is required")
+    expected = manifest_files.get(relative)
+    if expected is None or provenance["artifacts"].get(relative) != expected:
+        raise GateError(f"{label} artifact is not identically manifest/provenance-covered")
+    path = _safe_file(root, relative)
+    if _digest(digest, f"{label} digest") != expected["sha256"] or sha256_file(path) != digest:
+        raise GateError(f"{label} digest mismatch")
+    return path
+
+
+def _integrated_tau_blocks(records: list[Mapping[str, Any]]) -> float:
+    blocks = [int(record["md_block"]) for record in records]
+    if len(blocks) < 6:
+        raise GateError("Phase-1 trajectory requires at least six observable samples")
+    cadence = blocks[1] - blocks[0]
+    if cadence < 1 or blocks != list(range(blocks[0], blocks[-1] + cadence, cadence)):
+        raise GateError("Phase-1 trajectory observable cadence is not uniform")
+    tau_values: list[float] = []
+    for name in ("q1", "q2", "q3", "rg"):
+        series = [_number(record[name], f"Phase-1 {name}") for record in records]
+        mean = sum(series) / len(series)
+        centered = [value - mean for value in series]
+        variance = sum(value * value for value in centered) / len(centered)
+        if variance <= 1e-24:
+            tau_values.append(0.5 * cadence)
+            continue
+        tau_samples = 0.5
+        for lag in range(1, len(series) // 2 + 1):
+            covariance = sum(
+                centered[index] * centered[index + lag]
+                for index in range(len(series) - lag)
+            ) / (len(series) - lag)
+            rho = covariance / variance
+            if rho <= 0:
+                break
+            tau_samples += rho
+        tau_values.append(max(0.5, tau_samples) * cadence)
+    return max(tau_values)
+
+
+def _validate_phase1_replica(
+    root: Path, manifest_files: Mapping[str, Any], provenance: Mapping[str, Any],
+    record: Mapping[str, Any], *, base_config: Mapping[str, Any], polymer_physics_sha: str,
+) -> dict[str, Any]:
+    fields = {
+        "replica_id", "run_id", "config_artifact", "config_sha256",
+        "initialization_seed", "integrator_seed", "trajectory_artifact",
+        "trajectory_sha256", "ccd_artifact", "ccd_sha256",
+        "convergence_artifact", "convergence_sha256",
+    }
+    item = _keys(record, fields, "Phase-1 raw replica record")
+    replica_id, run_id = item["replica_id"], item["run_id"]
+    if not isinstance(replica_id, str) or not replica_id or not isinstance(run_id, str) or not run_id:
+        raise GateError("Phase-1 replica/run identity is invalid")
+    config_path = _bound_dynamic_artifact(
+        root, manifest_files, provenance, item["config_artifact"], item["config_sha256"],
+        label=f"Phase-1 {replica_id} config",
+    )
+    replica_config, config_sha, _ = _load_config(config_path)
+    if config_sha != item["config_sha256"] or replica_config["output"]["run_name"] != run_id:
+        raise GateError("Phase-1 replica config/run digest mismatch")
+    if replica_config["condition"]["condition_id"] != "C0" or replica_config["motor"]["enabled"] or replica_config["slip_link"]["enabled"]:
+        raise GateError("Phase-1 replica config is not a polymer-only C0 run")
+    invariant_sections = {
+        "schema_version", "condition", "polymer", "dynamics", "motor",
+        "slip_link", "geometry", "platform",
+    }
+    if any(replica_config[name] != base_config[name] for name in invariant_sections):
+        raise GateError("Phase-1 replica differs from the base plan outside run/seeds")
+    if any(
+        replica_config["output"][name] != base_config["output"][name]
+        for name in ("directory", "checkpoint_every_blocks")
+    ):
+        raise GateError("Phase-1 replica output cadence/directory differs from the base plan")
+    if _polymer_physics_sha(replica_config) != polymer_physics_sha:
+        raise GateError("Phase-1 replica polymer physics differs from coupled run")
+    init_seed = _integer(item["initialization_seed"], "Phase-1 initialization_seed")
+    integrator_seed = _integer(item["integrator_seed"], "Phase-1 integrator_seed")
+    if (replica_config["seeds"]["initialization_seed"], replica_config["seeds"]["integrator_seed"]) != (init_seed, integrator_seed):
+        raise GateError("Phase-1 replica seeds disagree with its canonical config")
+
+    trajectory_path = _bound_dynamic_artifact(
+        root, manifest_files, provenance, item["trajectory_artifact"], item["trajectory_sha256"],
+        label=f"Phase-1 {replica_id} trajectory",
+    )
+    trajectory = _json(trajectory_path)
+    _keys(trajectory, {"$schema", "replica_id", "run_id", "config_sha256", "initialization_seed", "integrator_seed", "records"}, "Phase-1 replica trajectory")
+    if (
+        trajectory["$schema"] != "urn:topolock:stage10:phase1-observable-trajectory:v1"
+        or trajectory["replica_id"] != replica_id or trajectory["run_id"] != run_id
+        or trajectory["config_sha256"] != config_sha
+        or trajectory["initialization_seed"] != init_seed
+        or trajectory["integrator_seed"] != integrator_seed
+        or not isinstance(trajectory["records"], list)
+    ):
+        raise GateError("Phase-1 replica trajectory identity mismatch")
+    observations: list[Mapping[str, Any]] = []
+    for raw_observation in trajectory["records"]:
+        observation = _keys(raw_observation, {"md_block", "q1", "q2", "q3", "rg"}, "Phase-1 observable sample")
+        _integer(observation["md_block"], "Phase-1 observable md_block")
+        for name in ("q1", "q2", "q3", "rg"):
+            _number(observation[name], f"Phase-1 observable {name}")
+        observations.append(observation)
+    if not observations or observations[0]["md_block"] != 0 or observations[-1]["md_block"] != replica_config["dynamics"]["total_blocks"]:
+        raise GateError("Phase-1 observable trajectory does not span the configured run")
+
+    ccd_path = _bound_dynamic_artifact(
+        root, manifest_files, provenance, item["ccd_artifact"], item["ccd_sha256"],
+        label=f"Phase-1 {replica_id} CCD",
+    )
+    ccd = _json(ccd_path)
+    _keys(ccd, {"$schema", "replica_id", "run_id", "config_sha256", "records"}, "Phase-1 CCD receipts")
+    if ccd["$schema"] != "urn:topolock:stage10:phase1-ccd-receipts:v1" or (ccd["replica_id"], ccd["run_id"], ccd["config_sha256"]) != (replica_id, run_id, config_sha) or not isinstance(ccd["records"], list):
+        raise GateError("Phase-1 CCD receipt identity mismatch")
+    expected_blocks = list(range(1, replica_config["dynamics"]["total_blocks"] + 1))
+    crossing_count = bond_violations = 0
+    if len(ccd["records"]) != len(expected_blocks):
+        raise GateError("Phase-1 CCD receipts do not cover every simulation block")
+    for expected_block, raw_receipt in zip(expected_blocks, ccd["records"], strict=True):
+        receipt = _keys(raw_receipt, {"md_block", "ccd_checked", "crossing_detected", "bond_limit_violation"}, "Phase-1 CCD receipt")
+        if receipt["md_block"] != expected_block or receipt["ccd_checked"] is not True or not isinstance(receipt["crossing_detected"], bool) or not isinstance(receipt["bond_limit_violation"], bool):
+            raise GateError("Phase-1 CCD receipt sequence/payload is invalid")
+        crossing_count += int(receipt["crossing_detected"])
+        bond_violations += int(receipt["bond_limit_violation"])
+
+    convergence_path = _bound_dynamic_artifact(
+        root, manifest_files, provenance, item["convergence_artifact"], item["convergence_sha256"],
+        label=f"Phase-1 {replica_id} convergence",
+    )
+    convergence = _json(convergence_path)
+    _keys(convergence, {"$schema", "replica_id", "trajectory_sha256", "relative_mean_tolerance", "windows"}, "Phase-1 convergence artifact")
+    tolerance = _number(convergence["relative_mean_tolerance"], "relative_mean_tolerance", positive=True)
+    if tolerance > PHASE1_MAX_RELATIVE_MEAN_TOLERANCE:
+        raise GateError("Phase-1 relative mean tolerance exceeds the fail-closed policy maximum")
+    if convergence["$schema"] != "urn:topolock:stage10:phase1-convergence-replica:v1" or convergence["replica_id"] != replica_id or convergence["trajectory_sha256"] != item["trajectory_sha256"] or not isinstance(convergence["windows"], list) or len(convergence["windows"]) < 3:
+        raise GateError("Phase-1 convergence artifact identity/window coverage mismatch")
+    covered: list[int] = []
+    means_by_name: dict[str, list[float]] = {name: [] for name in ("q1", "q2", "q3", "rg")}
+    for raw_window in convergence["windows"]:
+        window = _keys(raw_window, {"start_index", "end_index", "means"}, "Phase-1 convergence window")
+        start = _integer(window["start_index"], "window start_index")
+        end = _integer(window["end_index"], "window end_index", 1)
+        if start >= end or end > len(observations):
+            raise GateError("Phase-1 convergence window range is invalid")
+        covered.extend(range(start, end))
+        means = _keys(window["means"], {"q1", "q2", "q3", "rg"}, "Phase-1 convergence window means")
+        for name in means_by_name:
+            recomputed = sum(float(observations[index][name]) for index in range(start, end)) / (end - start)
+            if not math.isclose(float(means[name]), recomputed, rel_tol=1e-12, abs_tol=1e-12):
+                raise GateError("Phase-1 convergence window mean is not trajectory-derived")
+            means_by_name[name].append(recomputed)
+    if covered != list(range(len(observations))):
+        raise GateError("Phase-1 convergence windows must partition the complete trajectory")
+    stationarity_passed = True
+    observable_means: dict[str, float] = {}
+    for name, window_means in means_by_name.items():
+        overall = sum(float(record[name]) for record in observations) / len(observations)
+        observable_means[name] = overall
+        scale = max(abs(overall), 1e-12)
+        if (max(window_means) - min(window_means)) / scale > tolerance:
+            stationarity_passed = False
+    return {
+        "replica_id": replica_id, "run_id": run_id, "config_sha256": config_sha,
+        "initialization_seed": init_seed, "integrator_seed": integrator_seed,
+        "observed_chain_time_blocks": replica_config["dynamics"]["total_blocks"],
+        "crossing_count": crossing_count, "bond_limit_violation_intervals": bond_violations,
+        "ccd_checked_intervals": len(ccd["records"]),
+        "tau_blocks": _integrated_tau_blocks(observations),
+        "independent_windows": len(convergence["windows"]),
+        "stationarity_passed": stationarity_passed,
+        "relative_mean_tolerance": tolerance,
+        "observable_means": observable_means,
+        "trajectory_sha256": item["trajectory_sha256"],
+        "convergence_sha256": item["convergence_sha256"],
+    }
+
+
 def _evidence(
     root: Path, gate: Mapping[str, Any], metadata: Mapping[str, Any],
     contract_sha: str, polymer_physics_sha: str, config: Mapping[str, Any],
-    phase1_source_tree_sha256: str,
+    phase1_source_tree_sha256: str, manifest_files: Mapping[str, Any],
+    provenance: Mapping[str, Any],
 ) -> dict[str, Any]:
     p0 = _json(root / gate["phase0"]["evidence_artifact"])
-    _keys(p0, {"$schema", "schema_version", "phase0_gate", "software_gate", "cuda_phase3_device_gate", "required_status"}, "Phase-0 evidence")
+    _keys(p0, {"$schema", "schema_version", "phase0_gate", "software_gate", "cuda_phase3_device_gate", "required_status", "device_report_sha256"}, "Phase-0 evidence")
     if p0["$schema"] != PHASE0_SCHEMA or p0["schema_version"] != 1:
         raise GateError("Phase-0 evidence schema mismatch")
     if p0["phase0_gate"] != {"status": "pass", "complete": True} or p0["software_gate"] != {"status": "pass"} or p0["cuda_phase3_device_gate"] != {"status": "pass", "phase3_cuda_authorized": True} or p0["required_status"] != "pass":
         raise GateError("Phase-0 full/software/real-device CUDA gate did not pass")
+    device_report_path = _bound_dynamic_artifact(
+        root, manifest_files, provenance, "phase0-device-report.json",
+        p0["device_report_sha256"], label="Phase-0 device report",
+    )
+    device = _json(device_report_path)
+    _keys(device, {"$schema", "producer_identity", "source_tree_sha256", "platform", "device_uuid", "device_name", "driver_version", "openmm_version", "visible_device_count", "smoke_test_passed", "smoke_log_sha256"}, "Phase-0 device report")
+    if (
+        device["$schema"] != "urn:topolock:stage10:phase0-device-report:v1"
+        or device["producer_identity"] != metadata["producer_identity"]
+        or device["source_tree_sha256"] != metadata["source_tree"]["tree_sha256"]
+        or device["platform"] != "CUDA" or _integer(device["visible_device_count"], "visible_device_count", 1) < 1
+        or not all(isinstance(device[name], str) and device[name] for name in ("device_uuid", "device_name", "driver_version", "openmm_version"))
+        or device["smoke_test_passed"] is not True
+    ):
+        raise GateError("Phase-0 raw real-device report did not pass")
+    smoke_path = _bound_dynamic_artifact(
+        root, manifest_files, provenance, "phase0-device-smoke.log",
+        device["smoke_log_sha256"], label="Phase-0 device smoke log",
+    )
+    if smoke_path.stat().st_size == 0:
+        raise GateError("Phase-0 device smoke log is empty")
 
     phase1_config_path = root / "phase1-config.semantic.json"
     phase1_config, phase1_config_sha, _ = _load_config(phase1_config_path)
@@ -351,31 +673,53 @@ def _evidence(
         raise GateError("Phase-1 raw diagnostics schema/config/replicate coverage mismatch")
     raw_by_replica: dict[str, Mapping[str, Any]] = {}
     for record in raw["records"]:
-        fields = {"replica_id", "observed_chain_time_blocks", "crossing_count", "bond_limit_violation_intervals", "ccd_checked_intervals"}
-        item = _keys(record, fields, "Phase-1 raw diagnostic record")
+        item = _validate_phase1_replica(
+            root, manifest_files, provenance, record,
+            base_config=phase1_config, polymer_physics_sha=polymer_physics_sha,
+        )
         replica_id = item["replica_id"]
-        if not isinstance(replica_id, str) or not replica_id or replica_id in raw_by_replica:
+        if replica_id in raw_by_replica:
             raise GateError("Phase-1 raw diagnostic replica identity is invalid")
-        observed_replica = _integer(item["observed_chain_time_blocks"], "Phase-1 replica observed blocks", 1)
-        if item["crossing_count"] != 0 or item["bond_limit_violation_intervals"] != 0 or item["ccd_checked_intervals"] != observed_replica:
+        if item["crossing_count"] != 0 or item["bond_limit_violation_intervals"] != 0 or item["ccd_checked_intervals"] != item["observed_chain_time_blocks"]:
             raise GateError("Phase-1 raw crossing/bond/CCD record failed")
+        if item["stationarity_passed"] is not True or item["independent_windows"] < 3:
+            raise GateError("Phase-1 trajectory-derived stationarity/window gate failed")
         raw_by_replica[replica_id] = item
+    if (
+        len({item["run_id"] for item in raw_by_replica.values()}) != len(raw_by_replica)
+        or len({item["config_sha256"] for item in raw_by_replica.values()}) != len(raw_by_replica)
+        or len({item["initialization_seed"] for item in raw_by_replica.values()}) != len(raw_by_replica)
+        or len({item["integrator_seed"] for item in raw_by_replica.values()}) != len(raw_by_replica)
+        or len({item["trajectory_sha256"] for item in raw_by_replica.values()}) != len(raw_by_replica)
+    ):
+        raise GateError("Phase-1 replicas must have distinct run/config/seeds/trajectory identities")
+    tolerances = {float(item["relative_mean_tolerance"]) for item in raw_by_replica.values()}
+    if len(tolerances) != 1:
+        raise GateError("Phase-1 replicas must use one cross-replica convergence tolerance")
+    tolerance = tolerances.pop()
+    for name in ("q1", "q2", "q3", "rg"):
+        replica_means = [float(item["observable_means"][name]) for item in raw_by_replica.values()]
+        pooled_mean = sum(replica_means) / len(replica_means)
+        scale = max(abs(pooled_mean), 1e-12)
+        if (max(replica_means) - min(replica_means)) / scale > tolerance:
+            raise GateError(f"Phase-1 replicas fail cross-replica mean convergence for {name}")
     convergence = _json(root / "phase1-convergence-windows.json")
     _keys(convergence, {"$schema", "config_sha256", "window_definition", "records"}, "Phase-1 convergence windows")
-    if convergence["$schema"] != "urn:topolock:stage10:phase1-convergence-windows:v1" or convergence["config_sha256"] != phase1_config_sha or convergence["window_definition"] != "replica_block_autocorrelation_and_stationarity_v1" or not isinstance(convergence["records"], list):
+    if convergence["$schema"] != "urn:topolock:stage10:phase1-convergence-windows:v1" or convergence["config_sha256"] != phase1_config_sha or convergence["window_definition"] != "trajectory_derived_autocorrelation_and_window_means_v1" or not isinstance(convergence["records"], list):
         raise GateError("Phase-1 convergence window schema/config mismatch")
     convergence_by_replica: dict[str, Mapping[str, Any]] = {}
     for record in convergence["records"]:
-        item = _keys(record, {"replica_id", "tau_blocks", "independent_windows", "stationarity_passed"}, "Phase-1 convergence record")
+        item = _keys(record, {"replica_id", "trajectory_sha256", "convergence_sha256"}, "Phase-1 convergence record")
         replica_id = item["replica_id"]
-        if replica_id in convergence_by_replica or item["stationarity_passed"] is not True or _integer(item["independent_windows"], "independent_windows", 3) < 3:
+        if replica_id in convergence_by_replica or replica_id not in raw_by_replica:
             raise GateError("Phase-1 convergence record failed")
-        _number(item["tau_blocks"], "Phase-1 tau_blocks", positive=True)
+        if item["trajectory_sha256"] != raw_by_replica[replica_id]["trajectory_sha256"] or item["convergence_sha256"] != raw_by_replica[replica_id]["convergence_sha256"]:
+            raise GateError("Phase-1 convergence index digest mismatch")
         convergence_by_replica[replica_id] = item
     if set(convergence_by_replica) != set(raw_by_replica):
         raise GateError("Phase-1 raw/convergence replica sets differ")
     computed_observed = sum(int(item["observed_chain_time_blocks"]) for item in raw_by_replica.values())
-    computed_tau = max(float(item["tau_blocks"]) for item in convergence_by_replica.values())
+    computed_tau = max(float(item["tau_blocks"]) for item in raw_by_replica.values())
     if observed != computed_observed or not math.isclose(tau, computed_tau, rel_tol=1e-12, abs_tol=1e-12) or not math.isclose(exposure, computed_observed / computed_tau, rel_tol=1e-12, abs_tol=1e-12):
         raise GateError("Phase-1 aggregate/tau/exposure is not raw-evidence-derived")
     ccd = _keys(p1["ccd_validation"], {"evaluated", "passed", "check_every_blocks", "sensitivity_passed"}, "Phase-1 CCD")
@@ -385,29 +729,97 @@ def _evidence(
         raise GateError("Phase-1 gate summary disagrees with evidence")
 
     p3 = _json(root / gate["phase3"]["evidence_artifact"])
-    _keys(p3, {"$schema", "schema_version", "kind", "run_id", "config_sha256", "coupled_runtime_executed", "activation_safety", "aggregate", "ccd_validation", "completed_md_block"}, "Phase-3 evidence")
+    _keys(p3, {"$schema", "schema_version", "kind", "run_id", "config_sha256", "coupled_runtime_executed", "activation_safety", "aggregate", "ccd_validation", "completed_md_block", "block_receipts_sha256"}, "Phase-3 evidence")
     if p3["$schema"] != PHASE3_SCHEMA or p3["schema_version"] != 1 or p3["kind"] != "phase3_coupled_runtime_gate" or p3["run_id"] != metadata["run_id"] or p3["config_sha256"] != metadata["config_sha256"] or p3["coupled_runtime_executed"] is not True:
         raise GateError("Phase-3 schema/run/config/runtime mismatch")
-    activation = _keys(p3["activation_safety"], {"evaluated", "passed", "pre_equilibration_completed", "capture_recheck_passed", "stiffness_ramp_completed"}, "Phase-3 activation")
-    if any(value is not True for value in activation.values()) or gate["phase3"]["activation_safety_passed"] is not True:
-        raise GateError("Phase-3 activation safety did not pass")
     completed = _integer(p3["completed_md_block"], "Phase-3 completed_md_block", 1)
     if completed != metadata["completed_md_block"]:
         raise GateError("Phase-3 completed_md_block disagrees with metadata")
+    receipts_path = _bound_dynamic_artifact(
+        root, manifest_files, provenance, "phase3-block-receipts.json",
+        p3["block_receipts_sha256"], label="Phase-3 block receipts",
+    )
+    receipts = _json(receipts_path)
+    _keys(receipts, {"$schema", "run_id", "config_sha256", "producer_identity", "source_tree_sha256", "records"}, "Phase-3 block receipts")
+    if (
+        receipts["$schema"] != "urn:topolock:stage10:phase3-block-receipts:v1"
+        or receipts["run_id"] != metadata["run_id"]
+        or receipts["config_sha256"] != metadata["config_sha256"]
+        or receipts["producer_identity"] != metadata["producer_identity"]
+        or receipts["source_tree_sha256"] != metadata["source_tree"]["tree_sha256"]
+        or not isinstance(receipts["records"], list)
+        or len(receipts["records"]) != completed
+    ):
+        raise GateError("Phase-3 block receipt identity/coverage mismatch")
+    slip = config["slip_link"]
+    pre = int(slip["pre_equilibration_blocks"])
+    ramp = int(slip["activation_ramp_blocks"])
+    crossing_count = bond_violations = checked_intervals = 0
+    capture_rechecks = 0
+    for expected_block, raw_receipt in enumerate(receipts["records"], 1):
+        receipt = _keys(
+            raw_receipt,
+            {"md_block", "ccd_checked", "crossing_detected", "bond_limit_violation", "activation_phase", "capture_recheck_passed", "stiffness_fraction"},
+            "Phase-3 block receipt",
+        )
+        if (
+            receipt["md_block"] != expected_block
+            or receipt["ccd_checked"] is not True
+            or not isinstance(receipt["crossing_detected"], bool)
+            or not isinstance(receipt["bond_limit_violation"], bool)
+            or not isinstance(receipt["capture_recheck_passed"], bool)
+        ):
+            raise GateError("Phase-3 block receipt sequence/payload is invalid")
+        if not slip["enabled"]:
+            expected_phase, expected_fraction, expected_capture = "inactive", 0.0, False
+        elif expected_block <= pre:
+            expected_phase, expected_fraction = "pre_equilibration", 0.0
+            expected_capture = expected_block == pre
+        elif expected_block <= pre + ramp:
+            expected_phase = "ramp"
+            expected_fraction = (expected_block - pre) / ramp
+            expected_capture = False
+        else:
+            expected_phase, expected_fraction, expected_capture = "active", 1.0, False
+        if (
+            receipt["activation_phase"] != expected_phase
+            or receipt["capture_recheck_passed"] is not expected_capture
+            or not math.isclose(
+                _number(receipt["stiffness_fraction"], "Phase-3 stiffness_fraction", minimum=0),
+                expected_fraction, rel_tol=1e-12, abs_tol=1e-12,
+            )
+        ):
+            raise GateError("Phase-3 activation receipt disagrees with configured schedule")
+        checked_intervals += 1
+        crossing_count += int(receipt["crossing_detected"])
+        bond_violations += int(receipt["bond_limit_violation"])
+        capture_rechecks += int(receipt["capture_recheck_passed"])
+    derived_activation = {
+        "evaluated": True,
+        "passed": True,
+        "pre_equilibration_completed": completed >= pre,
+        "capture_recheck_passed": (capture_rechecks == 1) if slip["enabled"] else True,
+        "stiffness_ramp_completed": completed >= pre + ramp,
+    }
+    activation = _keys(p3["activation_safety"], set(derived_activation), "Phase-3 activation")
+    if dict(activation) != derived_activation or not all(derived_activation.values()) or gate["phase3"]["activation_safety_passed"] is not True:
+        raise GateError("Phase-3 activation safety is not raw-receipt-derived")
     aggregate3 = _keys(p3["aggregate"], {"trajectory_frame_count", "crossing_count", "bond_limit_violation_intervals", "maximum_adjacent_bond_nm"}, "Phase-3 aggregate")
     frame_count = _integer(aggregate3["trajectory_frame_count"], "Phase-3 trajectory_frame_count", 2)
     maximum_bond = _number(aggregate3["maximum_adjacent_bond_nm"], "Phase-3 maximum_adjacent_bond_nm", positive=True)
-    if aggregate3["crossing_count"] != 0 or aggregate3["bond_limit_violation_intervals"] != 0:
+    if aggregate3["crossing_count"] != crossing_count or aggregate3["bond_limit_violation_intervals"] != bond_violations:
+        raise GateError("Phase-3 aggregate crossing/bond counts are not raw-receipt-derived")
+    if crossing_count != 0 or bond_violations != 0:
         raise GateError("Phase-3 crossing/bond-limit gate failed")
     ccd3 = _keys(p3["ccd_validation"], {"evaluated", "passed", "check_every_blocks", "checked_intervals"}, "Phase-3 CCD")
-    if dict(ccd3) != {"evaluated": True, "passed": True, "check_every_blocks": 1, "checked_intervals": completed}:
+    if dict(ccd3) != {"evaluated": True, "passed": True, "check_every_blocks": 1, "checked_intervals": checked_intervals}:
         raise GateError("Phase-3 CCD cadence/coverage gate failed")
     if gate["phase3"]["crossing_gate_passed"] is not True or gate["phase3"]["bond_limit_gate_passed"] is not True:
         raise GateError("Phase-3 gate summary omits crossing/bond-limit success")
 
     mapping = _json(root / gate["time_mapping"]["evidence_artifact"])
-    _keys(mapping, {"$schema", "provenance_ref", "status", "evaluated", "passed", "time_basis", "calibration_method", "derivation", "standard_error_seconds_per_block"}, "time mapping evidence")
-    if mapping["$schema"] != TIME_MAPPING_SCHEMA or mapping["provenance_ref"] != metadata["provenance_id"] or mapping["status"] != "calibrated" or mapping["evaluated"] is not True or mapping["passed"] is not True:
+    _keys(mapping, {"$schema", "provenance_ref", "status", "evaluated", "passed", "time_basis", "calibration_method", "derivation", "standard_error_seconds_per_block", "cross_engine_rate_allowed"}, "time mapping evidence")
+    if mapping["$schema"] != TIME_MAPPING_SCHEMA or mapping["provenance_ref"] != metadata["provenance_id"] or mapping["status"] != "nominal_integrator_time" or mapping["evaluated"] is not True or mapping["passed"] is not True or mapping["cross_engine_rate_allowed"] is not False:
         raise GateError("time mapping evidence did not pass")
     if mapping["calibration_method"] != "integrator_timestep_times_md_steps_per_block":
         raise GateError("Stage-10 time mapping must be derived from the integrator timestep")
@@ -423,7 +835,7 @@ def _evidence(
         raise GateError("Stage-10 physical block duration disagrees with timestep × MD steps")
     if basis["engine"] != "openmm" or basis["coordinate"] != "simulation_block" or basis["mapping_provenance_ref"] != metadata["provenance_id"]:
         raise GateError("time mapping is not an admitted OpenMM basis")
-    if gate["time_mapping"]["status"] != "calibrated" or not math.isclose(float(gate["time_mapping"]["physical_seconds_per_block"]), seconds):
+    if gate["time_mapping"]["status"] != "nominal_integrator_time" or gate["time_mapping"]["cross_engine_rate_allowed"] is not False or not math.isclose(float(gate["time_mapping"]["nominal_integrator_seconds_per_block"]), seconds):
         raise GateError("time mapping gate summary disagrees with evidence")
     return {
         "time_basis": dict(basis), "trajectory_end_md_block": completed,
@@ -434,13 +846,13 @@ def _evidence(
 def _gate(
     root: Path, manifest_files: Mapping[str, Any], metadata: Mapping[str, Any],
     contract_sha: str, polymer_physics_sha: str, config: Mapping[str, Any],
-    phase1_source_tree_sha256: str,
+    phase1_source_tree_sha256: str, provenance: Mapping[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     gate = _json(root / "admission-gates.json")
-    _keys(gate, {"$schema", "run_id", "config_sha256", "source_tree_sha256", "polymer_contract_sha256", "phase0", "phase1", "phase3", "time_mapping"}, "admission gate")
+    _keys(gate, {"$schema", "run_id", "config_sha256", "source_tree_sha256", "producer_identity", "polymer_contract_sha256", "phase0", "phase1", "phase3", "time_mapping"}, "admission gate")
     if gate["$schema"] != ADMISSION_SCHEMA:
         raise GateError("stage-10 admission gate schema mismatch")
-    expected = {"run_id": metadata["run_id"], "config_sha256": metadata["config_sha256"], "source_tree_sha256": metadata["source_tree"]["tree_sha256"], "polymer_contract_sha256": contract_sha}
+    expected = {"run_id": metadata["run_id"], "config_sha256": metadata["config_sha256"], "source_tree_sha256": metadata["source_tree"]["tree_sha256"], "producer_identity": metadata["producer_identity"], "polymer_contract_sha256": contract_sha}
     if any(gate[name] != value for name, value in expected.items()):
         raise GateError("admission gate metadata binding mismatch")
     for phase in ("phase0", "phase1", "phase3"):
@@ -458,12 +870,12 @@ def _gate(
         raise GateError("Phase-1 polymer physics contract mismatch")
     if gate["phase1"]["phase1_config_sha256"] != sha256_file(root / "phase1-config.semantic.json"):
         raise GateError("Phase-1 config digest mismatch")
-    mapping = _keys(gate["time_mapping"], {"status", "physical_seconds_per_block", "evidence_artifact"}, "time mapping gate")
-    if mapping["status"] != "calibrated" or _number(mapping["physical_seconds_per_block"], "physical_seconds_per_block", positive=True) <= 0 or mapping["evidence_artifact"] not in manifest_files:
-        raise GateError("physical time mapping gate failed")
+    mapping = _keys(gate["time_mapping"], {"status", "nominal_integrator_seconds_per_block", "cross_engine_rate_allowed", "evidence_artifact"}, "time mapping gate")
+    if mapping["status"] != "nominal_integrator_time" or mapping["cross_engine_rate_allowed"] is not False or _number(mapping["nominal_integrator_seconds_per_block"], "nominal_integrator_seconds_per_block", positive=True) <= 0 or mapping["evidence_artifact"] not in manifest_files:
+        raise GateError("nominal integrator time mapping gate failed")
     return gate, _evidence(
         root, gate, metadata, contract_sha, polymer_physics_sha, config,
-        phase1_source_tree_sha256,
+        phase1_source_tree_sha256, manifest_files, provenance,
     )
 
 
@@ -830,22 +1242,85 @@ def _motor_condition_gate(
         raise GateError(f"active condition {condition_id} lacks mode-compatible anchor displacement")
 
 
-def audit_stage10_run(run_dir: str | Path) -> dict[str, Any]:
+def _trusted_attestation(
+    root: Path, *, trusted_output_root: str | Path | None,
+    expected_source_tree_sha256: str | None, expected_producer_identity: str | None,
+    metadata: Mapping[str, Any], manifest: Mapping[str, Any], provenance: Mapping[str, Any], config_sha: str,
+    contract_sha: str, force_protocol: str, nominal_seconds_per_block: float,
+    time_basis_id: str,
+) -> Stage10AdmissionAttestation:
+    if trusted_output_root is None or expected_source_tree_sha256 is None or expected_producer_identity is None:
+        raise GateError(
+            "scientific admission requires external trusted_output_root, "
+            "expected_source_tree_sha256, and expected_producer_identity"
+        )
+    try:
+        trusted = Path(trusted_output_root).resolve(strict=True)
+        resolved_run = root.resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise GateError(f"external trust root/run cannot be resolved: {exc}") from exc
+    if not trusted.is_dir() or resolved_run == trusted or not resolved_run.is_relative_to(trusted):
+        raise GateError("Stage-10 run is not a child of the external trusted_output_root")
+    if root.is_symlink():
+        raise GateError("trusted Stage-10 run root cannot be a symlink")
+    expected_source = _digest(expected_source_tree_sha256, "expected source tree")
+    if metadata["source_tree"]["tree_sha256"] != expected_source:
+        raise GateError("Stage-10 source tree does not match external trust policy")
+    if not isinstance(expected_producer_identity, str) or not expected_producer_identity:
+        raise GateError("expected producer identity must be a non-empty external policy value")
+    if metadata["producer_identity"] != expected_producer_identity:
+        raise GateError("Stage-10 producer identity does not match external trust policy")
+    evidence_names = (
+        "phase0-evidence.json", "phase0-device-report.json", "phase0-device-smoke.log",
+        "phase1-evidence.json", "phase1-raw-diagnostics.json",
+        "phase1-convergence-windows.json", "phase3-evidence.json",
+        "phase3-block-receipts.json", "time-mapping-evidence.json",
+    )
+    return Stage10AdmissionAttestation._issue(
+        _token=_ATTESTATION_ISSUANCE_TOKEN,
+        run_id=metadata["run_id"], config_sha256=config_sha,
+        polymer_contract_sha256=contract_sha,
+        chain_id=metadata["chain_id"],
+        source_tree_sha256=expected_source,
+        feature_source_tree_sha256=provenance["source_tree_sha256"],
+        producer_identity=expected_producer_identity,
+        trusted_output_root=str(trusted), run_root=str(resolved_run),
+        manifest_sha256=sha256_file(root / "manifest.json"),
+        provenance_sha256=sha256_file(root / "provenance.json"),
+        feature_stream_sha256=manifest["files"]["local_features.jsonl"]["sha256"],
+        feature_provenance_sha256=manifest["files"]["provenance.json"]["sha256"],
+        time_basis_id=time_basis_id,
+        nominal_integrator_seconds_per_block=nominal_seconds_per_block,
+        cross_engine_rate_allowed=False, force_protocol=force_protocol,
+        trust_policy_sha256=sha256_bytes(canonical_json({
+            "schema_version": 1, "trusted_output_root": str(trusted),
+            "expected_source_tree_sha256": expected_source,
+            "expected_producer_identity": expected_producer_identity,
+        }).encode("utf-8")),
+        evidence_sha256={name: manifest["files"][name]["sha256"] for name in evidence_names},
+    )
+
+
+def audit_stage10_run(
+    run_dir: str | Path, *, trusted_output_root: str | Path | None = None,
+    expected_source_tree_sha256: str | None = None,
+    expected_producer_identity: str | None = None,
+) -> dict[str, Any]:
     root = Path(run_dir)
     try:
         manifest = verify_stage10_manifest(root)
     except (GateError, ProvenanceError, OSError, ValueError) as exc:
-        return {"admissible": False, "missing_artifacts": sorted(REQUIRED_COUPLED_ARTIFACTS), "manifest_file_count": 0, "reasons": [str(exc)]}
+        return {"contract_valid": False, "admissible": False, "attestation": None, "missing_artifacts": sorted(REQUIRED_COUPLED_ARTIFACTS), "manifest_file_count": 0, "reasons": [str(exc)]}
     files = manifest["files"]
     missing = sorted(REQUIRED_COUPLED_ARTIFACTS - set(files))
-    report: dict[str, Any] = {"admissible": False, "missing_artifacts": missing, "manifest_file_count": len(files), "reasons": []}
+    report: dict[str, Any] = {"contract_valid": False, "admissible": False, "attestation": None, "missing_artifacts": missing, "manifest_file_count": len(files), "reasons": []}
     if missing:
         report["reasons"].append("required coupled artifacts are absent or unmanifested")
         return report
     try:
         provenance = _provenance(root, files)
         metadata = _json(root / "metadata.json")
-        mfields = {"schema_version", "config_schema_version", "kind", "data_class", "run_id", "provenance_id", "config_sha256", "canonical_config_sha256", "polymer_contract_sha256", "chain_id", "source_tree", "n_beads", "completed_md_block"}
+        mfields = {"schema_version", "config_schema_version", "kind", "data_class", "run_id", "provenance_id", "producer_identity", "config_sha256", "canonical_config_sha256", "polymer_contract_sha256", "chain_id", "source_tree", "n_beads", "completed_md_block"}
         _keys(metadata, mfields, "coupled metadata")
         if metadata["schema_version"] != 1 or metadata["config_schema_version"] != 2 or metadata["kind"] != "phase3_coupled" or metadata["data_class"] != "real":
             raise GateError("coupled metadata kind/class/schema mismatch")
@@ -907,7 +1382,7 @@ def audit_stage10_run(run_dir: str | Path) -> dict[str, Any]:
             raise GateError("metadata polymer contract digest mismatch")
         gate, evidence = _gate(
             root, files, metadata, contract_sha, polymer_physics_sha, config,
-            phase1_source_digest,
+            phase1_source_digest, provenance,
         )
         pblocks, polymer = _hdf5(root / "polymer_trajectory.h5", "condensin_ii.polymer_trajectory", config_sha)
         lblocks, lef = _hdf5(root / "lef_trajectory.h5", "condensin_ii.lef_trajectory", config_sha)
@@ -927,7 +1402,7 @@ def audit_stage10_run(run_dir: str | Path) -> dict[str, Any]:
         if [feature["md_block"] for feature in features] != pblocks[:-1] or [feature["dt_blocks"] for feature in features] != [right - left for left, right in zip(pblocks, pblocks[1:])]:
             raise GateError("feature intervals do not match consecutive trajectory boundaries")
         if canonical_json(time_basis) != canonical_json(evidence["time_basis"]):
-            raise GateError("feature time basis disagrees with calibrated evidence")
+            raise GateError("feature time basis disagrees with nominal integrator-time evidence")
         interval_end = features[-1]["md_block"] + features[-1]["dt_blocks"]
         if interval_end > evidence["trajectory_end_md_block"] or interval_end > metadata["completed_md_block"] or interval_end > config["dynamics"]["total_blocks"]:
             raise GateError("last feature interval exceeds admitted trajectory evidence")
@@ -967,29 +1442,59 @@ def audit_stage10_run(run_dir: str | Path) -> dict[str, Any]:
         force_kind = features[0]["force_protocol"]["kind"]
         geometry = config["geometry"]
         has_body_force = any(float(value) != 0.0 for value in geometry["body_force_pn"])
+        endpoint_tether = float(geometry["endpoint_tether_k_kj_per_mol_nm2"])
         if geometry["endpoint_constant_force_pn"] > 0:
             expected_force = "constant_force"
         elif has_body_force:
             expected_force = "curtain_field"
+        elif endpoint_tether > 0:
+            expected_force = "harmonic_endpoint_tethers"
         else:
             expected_force = "fixed_separation"
         if force_kind != expected_force:
             raise GateError("feature force protocol disagrees with config")
-        force_field, config_field = {
-            "constant_force": ("endpoint_force_pn", "endpoint_constant_force_pn"),
-            "curtain_field": ("body_force_pn", "body_force_pn"),
-            "fixed_separation": ("endpoint_separation_nm", "endpoint_separation_nm"),
+        expected_force_fields = {
+            "constant_force": {"endpoint_force_pn": geometry["endpoint_constant_force_pn"]},
+            "curtain_field": {"body_force_pn": geometry["body_force_pn"]},
+            "fixed_separation": {"endpoint_separation_nm": geometry["endpoint_separation_nm"]},
+            "harmonic_endpoint_tethers": {
+                "trap_separation_nm": geometry["endpoint_separation_nm"],
+                "tether_stiffness_kj_per_mol_nm2": geometry["endpoint_tether_k_kj_per_mol_nm2"],
+            },
         }[force_kind]
-        if features[0]["force_protocol"][force_field] != geometry[config_field]:
+        if any(features[0]["force_protocol"][name] != value for name, value in expected_force_fields.items()):
             raise GateError("feature force magnitude disagrees with config")
-        report.update({"admissible": True, "run_id": metadata["run_id"], "config_sha256": config_sha, "canonical_config_sha256": metadata["canonical_config_sha256"], "polymer_contract_sha256": contract_sha, "feature_count": len(features), "motor_event_count": len(events), "polymer_frames": len(pblocks), "lef_frames": len(lblocks), "schema_versions": {"config": 2, "metadata": 1, "polymer_hdf5": 1, "lef_hdf5": 1, "feature": 1, "event_timing": 1, "polymer_contract": 1}, "time_basis_id": time_basis["basis_id"], "physical_seconds_per_block": gate["time_mapping"]["physical_seconds_per_block"]})
+        nominal_seconds = float(gate["time_mapping"]["nominal_integrator_seconds_per_block"])
+        report.update({"contract_valid": True, "run_id": metadata["run_id"], "config_sha256": config_sha, "canonical_config_sha256": metadata["canonical_config_sha256"], "polymer_contract_sha256": contract_sha, "feature_count": len(features), "motor_event_count": len(events), "polymer_frames": len(pblocks), "lef_frames": len(lblocks), "schema_versions": {"config": 2, "metadata": 1, "polymer_hdf5": 1, "lef_hdf5": 1, "feature": 1, "event_timing": 1, "polymer_contract": 1}, "time_basis_id": time_basis["basis_id"], "nominal_integrator_seconds_per_block": nominal_seconds, "cross_engine_rate_allowed": False, "force_protocol": force_kind})
+        try:
+            attestation = _trusted_attestation(
+                root, trusted_output_root=trusted_output_root,
+                expected_source_tree_sha256=expected_source_tree_sha256,
+                expected_producer_identity=expected_producer_identity,
+                metadata=metadata, manifest=manifest, provenance=provenance, config_sha=config_sha,
+                contract_sha=contract_sha, force_protocol=force_kind,
+                nominal_seconds_per_block=nominal_seconds,
+                time_basis_id=time_basis["basis_id"],
+            )
+        except GateError as exc:
+            report["reasons"].append(str(exc))
+        else:
+            report.update({"admissible": True, "attestation": attestation})
     except (GateError, ProvenanceError, OSError, ValueError, KeyError, TypeError) as exc:
         report["reasons"].append(str(exc))
     return report
 
 
-def require_admissible_stage10_run(run_dir: str | Path) -> dict[str, Any]:
-    audit = audit_stage10_run(run_dir)
+def require_admissible_stage10_run(
+    run_dir: str | Path, *, trusted_output_root: str | Path | None = None,
+    expected_source_tree_sha256: str | None = None,
+    expected_producer_identity: str | None = None,
+) -> Stage10AdmissionAttestation:
+    audit = audit_stage10_run(
+        run_dir, trusted_output_root=trusted_output_root,
+        expected_source_tree_sha256=expected_source_tree_sha256,
+        expected_producer_identity=expected_producer_identity,
+    )
     if not audit["admissible"]:
         raise GateError("stage-10 coupled admission failed: " + "; ".join(audit["reasons"]))
-    return audit
+    return audit["attestation"]

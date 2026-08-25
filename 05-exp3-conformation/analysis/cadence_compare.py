@@ -19,6 +19,7 @@ sys.path.insert(0, str(STAGE_DIR / "script"))
 from topolock import datafile, paths  # noqa: E402
 
 import config as cfgmod  # noqa: E402
+from feature_contract import update_analysis_manifest  # noqa: E402
 
 
 RATE_RELATIVE_TOLERANCE = 0.10
@@ -146,8 +147,21 @@ def main() -> int:
         "comparisons": comparisons,
         "interpretation": "same-seed observational cadence sensitivity; ratios diagnose aliasing and are not geometry effects",
     }
-    (sensitivity_dir / "cadence_comparison.json").write_text(
+    report_path = sensitivity_dir / "cadence_comparison.json"
+    report_path.write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
+    update_analysis_manifest(
+        sensitivity_dir,
+        producer="cadence_compare/v1",
+        sources={"analysis/cadence_compare.py": HERE},
+        inputs={
+            "primary/features_v1.tsv": primary_dir / "features_v1.tsv",
+            "primary/hazard_v1.tsv": primary_dir / "hazard_v1.tsv",
+            "sensitivity/features_v1.tsv": sensitivity_dir / "features_v1.tsv",
+            "sensitivity/hazard_v1.tsv": sensitivity_dir / "hazard_v1.tsv",
+        },
+        outputs={"cadence_comparison.json": report_path},
     )
     print(json.dumps(report, indent=2))
     return 0 if report["passed"] else 1

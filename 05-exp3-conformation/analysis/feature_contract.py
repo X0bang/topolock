@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import math
 import os
@@ -153,6 +154,59 @@ def _atomic_text(path: Path, text: str) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, path)
+
+
+def _artifact_record(path: Path) -> dict[str, Any]:
+    path = Path(path)
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return {"size": path.stat().st_size, "sha256": digest.hexdigest()}
+
+
+def update_analysis_manifest(
+    batch_dir: Path,
+    *,
+    producer: str,
+    sources: dict[str, Path],
+    inputs: dict[str, Path],
+    outputs: dict[str, Path],
+) -> None:
+    """Atomically record exact inputs, sources, and outputs for one analysis step."""
+    batch_dir = Path(batch_dir)
+    manifest_path = batch_dir / "analysis_manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("contract") != "topolock.05.analysis_manifest/v1":
+            raise ValueError(f"{manifest_path}: incompatible analysis manifest")
+    else:
+        manifest = {
+            "contract": "topolock.05.analysis_manifest/v1",
+            "batch": batch_dir.name,
+            "producers": {},
+        }
+    if manifest.get("batch") != batch_dir.name:
+        raise ValueError(f"{manifest_path}: batch identity mismatch")
+
+    def inventory(paths: dict[str, Path]) -> dict[str, dict[str, Any]]:
+        records = {}
+        for label, path in sorted(paths.items()):
+            path = Path(path)
+            if not path.is_file():
+                raise FileNotFoundError(f"analysis provenance input is missing: {path}")
+            records[label] = _artifact_record(path)
+        return records
+
+    manifest["producers"][producer] = {
+        "sources": inventory(sources),
+        "inputs": inventory(inputs),
+        "outputs": inventory(outputs),
+    }
+    _atomic_text(
+        manifest_path,
+        json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+    )
 
 
 def write_tsv(path: Path, rows: Iterable[dict[str, Any]], columns: tuple[str, ...]) -> None:

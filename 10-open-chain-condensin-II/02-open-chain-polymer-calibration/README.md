@@ -80,3 +80,78 @@ between replicas, so `selected_tau_blocks=null`. A paired 100 ps dynamics test
 at 10 fs and 5 fs was numerically stable, but is not long enough to claim
 equilibrium timestep convergence. The double-tether relaxation audit excludes
 end-to-end ACF and compares chord-relative Q1–Q3 with Rg instead.
+
+## Staged equilibrium workflow
+
+Direct Langevin relaxation is not used to erase whole-chain initializer bias.
+The fixed-end crankshaft sampler applies a symmetric Metropolis rule to the
+fixed-bond bending+WCA Hamiltonian; a short accelerated Langevin stage then
+restores the production FENE bond fluctuations:
+
+```bash
+conda run -n topolock-polychrom condensin-ii sample-equilibrium \
+  --config 02-open-chain-polymer-calibration/infile/G00-C0-wlc-convergence-rep00.yaml \
+  --out 02-open-chain-polymer-calibration/outfile/<new-shape-run> \
+  --moves 500000 --seed 92001 --sample-every 500 \
+  --checkpoint-every 250000 --maximum-angle 0.5
+
+conda run -n topolock-polychrom condensin-ii calibrate-polymer \
+  --config 02-open-chain-polymer-calibration/infile/G00-C0-shape-burnin-rep00.yaml \
+  --initial-shape-run 02-open-chain-polymer-calibration/outfile/<complete-shape-run> \
+  --out 02-open-chain-polymer-calibration/outfile/<new-burnin-run>
+```
+
+`sample-equilibrium` has generation-specific hash checkpoints and exact
+NumPy-RNG/float64 resume. The parent is never modified. Its canonical claim is
+limited to fixed-bond shape degrees; it deliberately reports
+`full_fene_equilibrium_claim=false`.
+
+The read-only `analysis/shape_sampler_audit.py` requires four independent
+replicas and applies Chodera burn-in selection plus rank-normalized split-Rhat,
+bulk ESS, and tail ESS to Rg, Q1–Q3, and local tangent correlation. The 50k and
+500k batches are archived failed gates. With per-observable burn-in, the 500k
+global Rg/Q1–Q3 checks pass, but local tangent remains nonconverged. At 3.5M
+moves per chain, every global observable passes strongly; tangent improves to
+`Rhat=1.0322`, bulk ESS `250.3`, and tail ESS `538.7`, but still correctly
+fails the fixed `1.01/400/400` gate. Its pooled post-burn-in tangent mean
+`0.864829` is within 0.10% of the free discrete-WLC analytic reference
+`coth(lp/b)-b/lp=0.864001`; this is a sanity check, not a replacement for the
+multi-chain gate. `analysis/numerical_stress_audit.py` separately
+handles injected-crossing sensitivity, detector-cadence halving, and timestep
+halving; it never evaluates the `300 tau_R` Poisson exposure gate.
+
+The first stress attempt (`r1`) exposed an unseeded initial-velocity stream in
+polychrom: `init_velocities()` omitted OpenMM's `randomSeed`. The project-owned
+constructor now sets a deterministic, domain-separated velocity seed and
+records it in metadata. The current non-overwriting `r4` stress report passes: all
+three arms have zero crossings and bond violations, coarse versus half-cadence
+coordinates match bitwise at all 101 shared frames, and 10 fs versus 5 fs
+changes the fitted persistence length by 1.72%.
+
+All formal audits record the analysis script and project-owned dependency
+SHA-256 values plus each input manifest hash. Shape checkpoints also identify
+the proposal implementation as `fixed_end_uniform_span_crankshaft_v1`; legacy
+outputs from the same implementation are explicitly marked rather than
+silently treated as versionless.
+
+## 2026-08-25 gate result
+
+The final `4×8M` shape audit passes every predeclared gate. The slowest
+observable, mean adjacent tangent dot, has split-Rhat `1.00765`, bulk ESS
+`549.5`, and tail ESS `1225.7`; Rg and Q1–Q3 pass more strongly. A first
+`4×200 ps` FENE burn-in remained insufficient because one replica's late
+persistence length was `60.69 nm`, just outside the fixed `50±20% nm` bound.
+That report is retained unchanged.
+
+A uniformly extended, independent `4×1 ns` batch passes without relaxing the
+criteria: late persistence lengths are `50.35`, `48.27`, `55.91`, and
+`59.67 nm`; all runs have zero crossings and zero bond-limit violations, and
+all Q1–Q3/Rg/tangent ensemble-drift checks pass. This validates G00/C0
+equilibrium initialization only. The staged report explicitly retains
+`relaxation_time_selected=false`, `no_crossing_300_tau_gate_evaluated=false`,
+and `coupled_readiness=false`.
+
+The authoritative `r2` batch preserves the original per-replica integrator
+seeds; each first-200-ps prefix (101 saved frames) is bitwise identical to the
+archived 200-ps run. A prior 1-ns `r1` batch with a different documented seed
+series is non-authoritative and retained only as an immutable diagnostic.

@@ -6,8 +6,7 @@
 > 必须在 planning、editing、running、reviewing 或 reporting 前读完；冲突按权威顺序和最新实测/正式报告处理。
 <!-- Agent 必读 -->
 
-Future short runs will couple a precomputed 1D motor trajectory to one
-preallocated fixed-index OpenMM slip-link. The current stage is planning-only:
+The original planning-only dry run remains available:
 
 ```bash
 conda run -n topolock-polychrom condensin-ii coupled-dry-run \
@@ -28,5 +27,18 @@ stiffness-ramp intervals plus a capture-radius recheck. For the current E2
 initializer, the dry-run reports an initial anchor distance of `169.182 nm`
 and an immediate harmonic penalty of about `105451 kBT`; therefore
 `safe_to_activate_immediately=false` and `pilot_ready_for_activation=false` are
-mandatory safety gates. A future runtime executor must implement the reported
-protocol before any coupled MD is scientifically admissible.
+mandatory safety gates. Do not execute those legacy YAML files as instantaneous
+bond jumps.
+
+The revised bounded protocol is documented in `analysis/report.md` and
+`analysis/readiness-decision-20260825-r2.json`. Directed collision stress
+(`600/600`, 0 crossing) replaces the infeasible passive `300 tau_R` gate.
+Energy-limited one-bead crossfades select `r0=14 nm`, `k=1 kJ mol-1 nm-2`, and
+`40 response blocks/microstep`. Four independent complete 100-bp cycles and a
+12-run active/static/passive matched-control matrix pass all numerical gates.
+
+This is real, bounded coupled MD and validates the one-cycle executor kernel.
+It is not a multi-cycle extrusion experiment or production kinetics:
+multi-cycle exact checkpoint/resume, the full condition matrix, held-out
+validation, and physical time mapping remain pending. `coupled_readiness` is
+therefore still false.

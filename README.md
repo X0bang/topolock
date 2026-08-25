@@ -28,9 +28,10 @@ P_remove = n_remove / passages starting knotted
 ```
 
 其中 01/03/04 已完成。10 已完成 environment lock、核心 package/CLI、Phase 0 CPU/software
-sub-gates 与 Phase 2 motor/test 基线；Phase 1 已正式启动并完成 bounded convergence runs，
-但 relaxation audit 未收敛，完整 Phase 0 仍待 real-device CUDA，Phase 3 coupled simulation
-尚未启动；
+sub-gates 与 Phase 2 motor/test 基线；Phase 0 `r7` 已在 CUDA 12.6 NVRTC preload 下通过
+real-device gate（dependency lock 仍待从 12.9 重建）。Phase 1 的 `4×8M` fixed-end canonical
+shape gate 与 `4×1 ns` FENE burn-in gate 已通过；但 `300 tau_R` exposure、physical time
+mapping 与 Phase 3 safe-activation executor 尚未通过，因此 coupled simulation 未启动；
 05/08/06 依次负责构型对照、跨模型集成与 prospective validation。06 除 mutant/control 外，
 还必须包含两条硬预测：打结/锁定随**恒力**升高而下降，以及移除 condensin/CTD 后只有拓扑锁
 能够保留。07 不是默认必跑步骤，只有主模型留下系统性、可重复的残差时才启动 H2 rule。
@@ -41,7 +42,7 @@ sub-gates 与 Phase 2 motor/test 基线；Phase 1 已正式启动并完成 bound
 | `02-twist-calibration/` | twistable DNA calibration | ⏸️ 暂缓；当前底物不支持以 supercoiling 解释主结果 |
 | `03-H1-density/` | Level-1 sphere confinement / density scan | ✅ 完成；`B_topo(phi)` 单调上升，零点约 `phi=0.007` |
 | `04-exp2-ctd/` | CTD bridge / binder 与 compaction | ✅ 完成；implicit/explicit 两线、主批次与统一分析均完成 |
-| `10-open-chain-condensin-II/` | 相对更细但仍属 coarse-grained 的 open-chain human CII extrusion prototype | 🚧 tests `207 passed + 30 subtests`；Phase 0 software gate 通过、CUDA gate 待 real device；Phase 1 已跑 3×2000-block WLC convergence replicas，但时标未收敛；coupled pilot 未启动 |
+| `10-open-chain-condensin-II/` | 相对更细但仍属 coarse-grained 的 open-chain human CII extrusion prototype | 🚧 tests `229 passed + 30 subtests`；Phase 0 real-device、Phase 1 equilibrium initialization 通过；300τ/safe-activation 未通过，coupled pilot 未启动 |
 | `05-exp3-conformation/` | 固定控制量下的 geometry/conformation 对照 | 待推进 |
 | `08-analysis/` | 跨步骤集成、主模型冻结与 residual analysis | 待推进 |
 | `06-exp4-mutants/` | mutant/control、恒力与去蛋白 prospective validation | 待推进 |
@@ -92,10 +93,12 @@ cd 10-open-chain-condensin-II
   coupled-dry-run --config 04-coupled-pilot/infile/coupled_pilot.yaml
 ```
 
-正式 convergence runs 合计 6000 blocks，0 crossing/0 bond-limit violation，但
-`Q1–Q3/Rg` 跨窗口与跨副本未收敛，故 `selected_tau_blocks=null`，Phase 1 未通过且没有启动
-GPU coupled MD。详见 `10-open-chain-condensin-II/README.md` 与
-`02-open-chain-polymer-calibration/analysis/G00-C0-wlc-convergence-audit-r1.json`。
+早期 6000-block Langevin runs 未收敛，已由 staged equilibrium workflow 取代。正式
+`4×8M` shape audit（最慢 tangent `Rhat=1.00765`）与 `4×1 ns` FENE burn-in 均通过，后者
+为 0 crossing/0 bond-limit violation。不过 `selected_tau_R` 与 `300 tau_R` exposure 仍未
+建立，Phase 3 safe-activation executor 也缺失，因此没有启动 GPU coupled MD。详见
+`10-open-chain-condensin-II/02-open-chain-polymer-calibration/analysis/report.md` 与
+`10-open-chain-condensin-II/04-coupled-pilot/analysis/readiness-decision-20260825-r1.json`。
 Phase 1 已支持 verified exact checkpoint/resume，续跑强制写新 child directory，父 run 不变。
 
 ## 快速检查

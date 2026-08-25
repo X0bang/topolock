@@ -12,7 +12,8 @@ from topolock_integration.contracts import CLOSURE_EVIDENCE_SCHEMA, CLOSURE_GATE
 from topolock_integration.errors import ContractError, DomainError, GateError
 from topolock_integration.hazard import BoundedLogLinearHazardModel
 from topolock_integration.integration import (
-    _counter_draw, replay_passage_candidates, verify_passage_event_stream_against_model,
+    PassageExecutionResult, _counter_draw, replay_passage_candidates,
+    verify_passage_event_stream_against_model,
 )
 from topolock_integration.provenance import canonical_json, load_provenance, sha256_bytes, sha256_file
 from topolock_integration.topology import (
@@ -23,32 +24,6 @@ from topolock_integration.topology import (
 
 def ring_observer(state):
     return {"state_id": f"ring-state-{state['count']}", "explicit_event_count": state["count"]}
-
-
-class SyntheticOpenChainObserver:
-    observer_id = "synthetic-open-chain-observer/v1"
-    implementation_ids = {
-        "direct_bridging": "direct/v1", "stochastic_infinity": "stochastic/v1",
-        "minimally_interfering": "minimal/v1",
-    }
-
-    def __init__(self, source_digest: str, *, disagree: bool = False, wrong_state: bool = False) -> None:
-        self.source_artifact_sha256 = source_digest
-        self.disagree = disagree
-        self.wrong_state = wrong_state
-
-    def observe(self, state):
-        digest = sha256_bytes(canonical_json(state).encode("utf-8"))
-        results = {
-            name: {
-                "status": "available", "invariant": {"adet": [3, 7]},
-                "ambiguous": False, "implementation": implementation,
-            }
-            for name, implementation in self.implementation_ids.items()
-        }
-        if self.disagree:
-            results["direct_bridging"]["invariant"] = {"adet": [5, 11]}
-        return {"state_sha256": "0" * 64 if self.wrong_state else digest, "closure_results": results}
 
 
 def closure_artifact(evidence_digests: list[str] | None = None, *, config_sha256: str = "0" * 64, polymer_contract_sha256: str = "1" * 64) -> dict:
@@ -71,7 +46,34 @@ def closure_artifact(evidence_digests: list[str] | None = None, *, config_sha256
 def closure_bundle(root: Path) -> tuple[dict, dict]:
     root.mkdir()
     (root / "config.json").write_text("{}\n", encoding="utf-8")
-    (root / "closure-observer.py").write_text("# synthetic provenance-bound closure observer\n", encoding="utf-8")
+    (root / "closure-observer.py").write_text(
+        '''"""Synthetic provenance-bound closure observer module."""
+import hashlib
+import json
+
+OBSERVER_ID = "synthetic-open-chain-observer/v2"
+ENGINE_ID = "synthetic-closure-passage/v1"
+IMPLEMENTATION_ID = "synthetic-closure-passage/v1"
+IMPLEMENTATION_IDS = {
+    "direct_bridging": "direct/v1",
+    "stochastic_infinity": "stochastic/v1",
+    "minimally_interfering": "minimal/v1",
+}
+
+def observe(state):
+    state_sha256 = hashlib.sha256(json.dumps(state, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")).hexdigest()
+    invariant = {"adet": [3, 7]}
+    results = {}
+    for name, implementation in IMPLEMENTATION_IDS.items():
+        count = 100 if name == "stochastic_infinity" else 1
+        samples = [{"seed": index if name == "stochastic_infinity" else None, "invariant": dict(invariant), "ambiguous": False} for index in range(count)]
+        results[name] = {"implementation": implementation, "samples": samples}
+    if state.get("observer_disagree"):
+        results["direct_bridging"]["samples"][0]["invariant"] = {"adet": [5, 11]}
+    return {"state_sha256": "0" * 64 if state.get("observer_wrong_state") else state_sha256, "closure_results": results}
+''',
+        encoding="utf-8",
+    )
     (root / "polymer-contract.json").write_text(
         json.dumps({"schema_version": 1, "chain_form": "open_chain", "chain_id": "closure-chain"}) + "\n",
         encoding="utf-8",
@@ -83,7 +85,11 @@ def closure_bundle(root: Path) -> tuple[dict, dict]:
         "config_sha256": config_record["sha256"], "polymer_contract_sha256": polymer_digest,
         "data_class": "synthetic", "chain_id": "closure-chain",
     }
-    states = {f"obs-{index}": sha256_bytes(f"whole-chain-state-{index}".encode()) for index in range(2)}
+    states = {}
+    for index in range(2):
+        path = root / f"state-observation-{index}.bin"
+        path.write_bytes(f"whole-chain-state-{index}".encode())
+        states[f"obs-{index}"] = sha256_file(path)
     invariant = {"adet": [3, 7]}
 
     def observations(method: str) -> list[dict]:
@@ -106,13 +112,20 @@ def closure_bundle(root: Path) -> tuple[dict, dict]:
         return result
 
     closure_results = {name: invariant for name in ("direct_bridging", "stochastic_infinity", "minimally_interfering")}
-    passage_before = sha256_bytes(b"passage-before-state")
-    passage_after = sha256_bytes(b"passage-after-state")
+    (root / "state-passage-before.bin").write_bytes(b"passage-before-state")
+    (root / "state-passage-after.bin").write_bytes(b"passage-after-state")
+    passage_before = sha256_file(root / "state-passage-before.bin")
+    passage_after = sha256_file(root / "state-passage-after.bin")
+    observer_source_sha256 = sha256_file(root / "closure-observer.py")
     receipt = {
         "$schema": "urn:topolock:integration:passage-execution-receipt:v1",
         "operation_id": "passage-0", "operation_type": "explicit_strand_passage",
-        "executed": True, "before_state_sha256": passage_before,
+        "contour_indices": [4, 8], "before_state_sha256": passage_before,
         "after_state_sha256": passage_after,
+        "engine": "synthetic-closure-passage/v1",
+        "executor_implementation_id": "synthetic-closure-passage/v1",
+        "executor_source_sha256": observer_source_sha256,
+        "executor_provenance_ref": "closure-prov",
     }
     (root / "passage-receipt.json").write_text(json.dumps(receipt, sort_keys=True) + "\n", encoding="utf-8")
     sensitivity = [
@@ -124,15 +137,16 @@ def closure_bundle(root: Path) -> tuple[dict, dict]:
         for observation_id, state_digest in states.items()
         for perturbation_id in ("closure_radius", "infinity_direction")
     ]
-    baseline = [
-        {
+    baseline = []
+    for observation_id, state_digest in states.items():
+        after_path = root / f"state-baseline-after-{observation_id}.bin"
+        after_path.write_bytes(f"baseline-after-{observation_id}".encode())
+        baseline.append({
             "observation_id": observation_id, "before_state_sha256": state_digest,
-            "after_state_sha256": sha256_bytes(f"baseline-after-{observation_id}".encode()),
+            "after_state_sha256": sha256_file(after_path),
             "before_closure_results": closure_results, "after_closure_results": closure_results,
             "passage_executed": False,
-        }
-        for observation_id, state_digest in states.items()
-    ]
+        })
     evidence_values = [
         {**identity, "evidence_type": "closure_method", "method": "direct_bridging", "implementation": "direct/v1", "observations": observations("direct_bridging")},
         {**identity, "evidence_type": "closure_method", "method": "stochastic_infinity", "implementation": "stochastic/v1", "observations": observations("stochastic_infinity")},
@@ -169,6 +183,8 @@ def closure_bundle(root: Path) -> tuple[dict, dict]:
         "closure-gate.json": {"sha256": gate_digest, "bytes": (root / "closure-gate.json").stat().st_size},
         "passage-receipt.json": {"sha256": sha256_file(root / "passage-receipt.json"), "bytes": (root / "passage-receipt.json").stat().st_size},
     }
+    for path in root.glob("state-*.bin"):
+        artifacts[path.name] = {"sha256": sha256_file(path), "bytes": path.stat().st_size}
     for path in evidence_paths:
         artifacts[path.name] = {"sha256": sha256_file(path), "bytes": path.stat().st_size}
     provenance = {
@@ -177,7 +193,7 @@ def closure_bundle(root: Path) -> tuple[dict, dict]:
         "config_sha256": config_record["sha256"], "source_tree_sha256": tree_sha,
         "schema_versions": {"feature": 1, "hazard_model": 1, "passage_event": 1, "provenance": 1, "topology_state": 1, "closure_gate": 1, "stage10_admission": 1, "event_timing": 1, "closure_evidence": 1, "time_mapping": 1},
         "artifacts": artifacts,
-        "artifact_roles": {"canonical_config": "config.json", "source_manifest": "source-manifest.json", "closure_gate": "closure-gate.json", "polymer_contract": "polymer-contract.json", "closure_observer_source": "closure-observer.py"},
+        "artifact_roles": {"canonical_config": "config.json", "source_manifest": "source-manifest.json", "closure_gate": "closure-gate.json", "polymer_contract": "polymer-contract.json", "closure_observer_source": "closure-observer.py", "passage_executor_source": "closure-observer.py"},
         "software": {"closure-test": "1"}, "seeds": {"closure": 1},
         "lineage": {"segment_id": "segment-0", "parent_segment_id": None, "resume_mode": "fresh", "parent_checkpoint_sha256": None, "parent_rng_state_sha256": None, "terminal_checkpoint_sha256": None, "terminal_rng_state_sha256": None},
     }
@@ -206,7 +222,7 @@ def replay_bundle(root: Path, features: list[dict], *, split_at: int | tuple[int
     """Materialize provenance-covered feature segment(s) for adversarial replay tests."""
 
     root.mkdir()
-    for name in ("source-config.json", "source-manifest.json", "hazard-model.json"):
+    for name in ("source-config.json", "source-manifest.json", "hazard-model.json", "passage-executor-source.py"):
         (root / name).write_bytes((FIXTURES / name).read_bytes())
     source_manifest = json.loads((root / "source-manifest.json").read_text())
     tree_sha = source_manifest["tree_sha256"]
@@ -236,7 +252,7 @@ def replay_bundle(root: Path, features: list[dict], *, split_at: int | tuple[int
             encoding="utf-8",
         )
         checkpoint_name, rng_name = f"checkpoint-{index}.bin", f"rng-state-{index}.json"
-        paths = ["source-config.json", "source-manifest.json", feature_name, checkpoint_name, rng_name]
+        paths = ["source-config.json", "source-manifest.json", "passage-executor-source.py", feature_name, checkpoint_name, rng_name]
         if index > 0:
             paths.extend((f"checkpoint-{index - 1}.bin", f"rng-state-{index - 1}.json"))
         if index == 0:
@@ -248,6 +264,7 @@ def replay_bundle(root: Path, features: list[dict], *, split_at: int | tuple[int
         }
         if index == 0:
             roles["hazard_model"] = "hazard-model.json"
+            roles["passage_executor_source"] = "passage-executor-source.py"
             lineage = {
                 "segment_id": segment_id, "parent_segment_id": None, "resume_mode": "fresh",
                 "parent_checkpoint_sha256": None, "parent_rng_state_sha256": None,
@@ -301,12 +318,20 @@ class TopologyReplayTests(unittest.TestCase):
         self.assertTrue(all(event["topology_before"] == event["topology_after"] for event in result.events))
         self.assertEqual(result.final_global_state, {"count": 0})
 
+    def test_noop_executor_cannot_self_assert_explicit_passage(self):
+        class NoOpExecutor(SyntheticExecutor):
+            def execute(self, global_state, contour_indices, *, operation_id):
+                return PassageExecutionResult(copy.deepcopy(global_state), {})
+
+        with self.assertRaisesRegex(ValueError, "no whole-chain state transition"):
+            self.replay(executor=NoOpExecutor())
+
     def test_ring_reference_path_updates_only_after_execution(self):
         tracker = RingReferenceTracker(
             ring_observer, implementation="synthetic-ring-global/v1", chain_id="synthetic-ring",
         )
         before = tracker.observe({"count": 0})
-        updated = SyntheticExecutor().execute({"count": 0}, (4, 8), operation_id="ring-reference-event")
+        updated = SyntheticExecutor().execute({"count": 0}, (4, 8), operation_id="ring-reference-event").whole_chain_state
         after = tracker.observe(updated)
         self.assertEqual(before["chain_form"], "ring")
         self.assertNotEqual(before, after)
@@ -410,7 +435,7 @@ class TopologyReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "identity"):
             validate_passage_event(event)
 
-    def test_persisted_event_seed_must_equal_feature_provenance(self):
+    def test_persisted_event_seed_must_equal_executor_provenance(self):
         events = [copy.deepcopy(item) for item in self.replay(passage_enabled=False).events]
         for event in events:
             counter_key, draw = _counter_draw(
@@ -421,6 +446,35 @@ class TopologyReplayTests(unittest.TestCase):
             event["executed"] = False
             event["execution"]["status"] = "passage_off" if selected else "not_selected"
         with self.assertRaisesRegex(ValueError, "seed disagrees"):
+            verify_passage_event_stream_against_model(
+                events, model=self.model,
+                provenance_records={self.provenance["provenance_id"]: self.provenance},
+                provenance_roots={self.provenance["provenance_id"]: FIXTURES},
+                purpose="synthetic_dry_run",
+            )
+
+    def test_persisted_event_cannot_invent_stage10_trust_identity(self):
+        events = [copy.deepcopy(item) for item in self.replay(passage_enabled=False).events]
+        events[0]["stage10_trust_policy_sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "Stage-10 admission identity"):
+            verify_passage_event_stream_against_model(
+                events, model=self.model,
+                provenance_records={self.provenance["provenance_id"]: self.provenance},
+                provenance_roots={self.provenance["provenance_id"]: FIXTURES},
+                purpose="synthetic_dry_run",
+            )
+
+    def test_persisted_event_executor_name_must_come_from_bound_source(self):
+        events = [copy.deepcopy(item) for item in self.replay().events]
+        for event in events:
+            event["execution"]["executor_implementation_id"] = "forged-implementation/v1"
+            receipt = event["execution"]["receipt"]
+            if receipt is not None:
+                receipt["executor_implementation_id"] = "forged-implementation/v1"
+                event["execution"]["receipt_sha256"] = sha256_bytes(
+                    canonical_json(receipt).encode("utf-8")
+                )
+        with self.assertRaisesRegex(ValueError, "source declarations"):
             verify_passage_event_stream_against_model(
                 events, model=self.model,
                 provenance_records={self.provenance["provenance_id"]: self.provenance},
@@ -456,6 +510,21 @@ class TopologyReplayTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "chain identity"):
                 self.replay(features=features, provenance_records=provenances, provenance_roots=roots)
 
+    def test_feature_stream_cannot_switch_provenance_inside_segment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            features = load_features()[:2]
+            root = Path(directory) / "provenance-switch"
+            provenances, roots = replay_bundle(root, features, split_at=1)
+            features[1]["segment_id"] = features[0]["segment_id"]
+            path = root / "features-segment-1.jsonl"
+            path.write_text(json.dumps(features[1], sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+            second = provenances["synthetic-provenance-segment-1"]
+            second["artifacts"]["features-segment-1.jsonl"] = {
+                "sha256": sha256_file(path), "bytes": path.stat().st_size,
+            }
+            with self.assertRaisesRegex(ValueError, "switch provenance_ref"):
+                self.replay(features=features, provenance_records=provenances, provenance_roots=roots)
+
     def test_feature_stream_cannot_reuse_basis_id_with_changed_semantics(self):
         with tempfile.TemporaryDirectory() as directory:
             features = load_features()[:2]
@@ -477,7 +546,7 @@ class TopologyReplayTests(unittest.TestCase):
         self.assertEqual(set(observation), {"$schema", "status", "chain_form", "gate"})
         self.assertEqual(observation["status"], "unavailable")
         with self.assertRaises(GateError):
-            ValidatedOpenChainTracker(gate, lambda state: {})
+            ValidatedOpenChainTracker(gate)
         with self.assertRaisesRegex(GateError, "construct"):
             OpenChainTopologyGate(artifact={}, missing=())
 
@@ -487,9 +556,61 @@ class TopologyReplayTests(unittest.TestCase):
             artifact, provenance = closure_bundle(root)
             gate = OpenChainTopologyGate.from_artifact(artifact, provenance_records={"closure-prov": provenance}, provenance_root=root)
             self.assertTrue(gate.passed)
+            self.assertEqual(gate.passage_executor_identity, (
+                "synthetic-closure-passage/v1", "synthetic-closure-passage/v1",
+                sha256_file(root / "closure-observer.py"), "closure-prov",
+            ))
+            tracker = ValidatedOpenChainTracker(gate)
+            for field, forged in (
+                ("passage_executor_identity", ("forged",) * 4),
+                ("_observer", lambda state: {"forged": state}),
+                ("_implementation", "forged-observer/v1"),
+                ("_gate", OpenChainTopologyGate.unavailable("forged")),
+            ):
+                with self.subTest(field=field), self.assertRaises(AttributeError):
+                    setattr(tracker, field, forged)
+            with self.assertRaises(AttributeError):
+                gate._runtime_observer_source_path = str(root / "forged-observer.py")
+            for capability, field in ((gate, "_provenance_root"), (tracker, "_gate")):
+                with self.subTest(delete_field=field), self.assertRaises(AttributeError):
+                    delattr(capability, field)
             (root / "evidence-0.json").write_text("tampered\n", encoding="utf-8")
+            with self.assertRaisesRegex(GateError, "live provenance"):
+                tracker.validate_runtime_capability()
+            with self.assertRaisesRegex(GateError, "live provenance"):
+                tracker.observe({"whole_chain": [1, 2, 3]})
             with self.assertRaisesRegex(GateError, "evidence"):
                 OpenChainTopologyGate.from_artifact(artifact, provenance_records={"closure-prov": provenance}, provenance_root=root)
+
+    def test_custom_open_chain_tracker_cannot_forge_available_topology(self):
+        class ForgedAvailableTracker:
+            chain_form = "open_chain"
+            chain_id = "synthetic-chain"
+
+            @staticmethod
+            def observe(global_state):
+                del global_state
+                return {
+                    "$schema": "urn:topolock:integration:topology-state:v1",
+                    "status": "available", "chain_form": "open_chain", "gate": "passed",
+                    "state_id": "forged", "global_invariant": {"knot_type": "3_1"},
+                    "closure_audit": {"methods": [
+                        "direct_bridging", "stochastic_infinity", "minimally_interfering",
+                    ]},
+                }
+
+        with self.assertRaisesRegex(ValueError, "framework-issued tracker capability"):
+            self.replay(tracker=ForgedAvailableTracker())
+
+    def test_exact_open_chain_tracker_object_fabrication_is_rejected(self):
+        for tracker_type in (UnavailableOpenChainTracker, ValidatedOpenChainTracker):
+            with self.subTest(tracker_type=tracker_type.__name__):
+                fabricated = object.__new__(tracker_type)
+                with self.assertRaisesRegex(GateError, "issuance seal"):
+                    self.replay(tracker=fabricated)
+        legitimate = UnavailableOpenChainTracker(OpenChainTopologyGate.unavailable("closure"))
+        with self.assertRaises(AttributeError):
+            legitimate.observe = lambda state: state
 
     def test_hash_covered_but_untyped_closure_evidence_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -510,27 +631,22 @@ class TopologyReplayTests(unittest.TestCase):
             root = Path(directory) / "closure"
             artifact, provenance = closure_bundle(root)
             gate = OpenChainTopologyGate.from_artifact(artifact, provenance_records={"closure-prov": provenance}, provenance_root=root)
-            source_digest = sha256_file(root / "closure-observer.py")
-            tracker = ValidatedOpenChainTracker(gate, SyntheticOpenChainObserver(source_digest))
+            tracker = ValidatedOpenChainTracker(gate)
             self.assertEqual(tracker.observe({"whole_chain": [1, 2, 3]})["status"], "available")
-            bad = ValidatedOpenChainTracker(gate, SyntheticOpenChainObserver(source_digest, disagree=True))
             with self.assertRaisesRegex(GateError, "disagree"):
-                bad.observe({"whole_chain": [1, 2, 3]})
+                tracker.observe({"whole_chain": [1, 2, 3], "observer_disagree": True})
 
     def test_open_chain_runtime_observer_is_source_and_state_bound(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "closure"
             artifact, provenance = closure_bundle(root)
             gate = OpenChainTopologyGate.from_artifact(artifact, provenance_records={"closure-prov": provenance}, provenance_root=root)
-            with self.assertRaisesRegex(GateError, "typed observer"):
-                ValidatedOpenChainTracker(gate, lambda state: {})
-            with self.assertRaisesRegex(GateError, "source digest"):
-                ValidatedOpenChainTracker(gate, SyntheticOpenChainObserver("0" * 64))
-            bad_state = ValidatedOpenChainTracker(
-                gate, SyntheticOpenChainObserver(sha256_file(root / "closure-observer.py"), wrong_state=True),
-            )
+            tracker = ValidatedOpenChainTracker(gate)
             with self.assertRaisesRegex(GateError, "whole-chain state"):
-                bad_state.observe({"whole_chain": [1, 2, 3]})
+                tracker.observe({"whole_chain": [1, 2, 3], "observer_wrong_state": True})
+            (root / "closure-observer.py").write_text("# tampered after gate\n", encoding="utf-8")
+            with self.assertRaisesRegex(GateError, "live provenance"):
+                ValidatedOpenChainTracker(gate)
 
     def test_stochastic_closure_sample_gate_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

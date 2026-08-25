@@ -18,11 +18,21 @@ conda run -n topolock-polychrom condensin-ii phase0-smoke \
 The Reference and CPU checks are mandatory. A CUDA failure is preserved with
 its complete exception and must be resolved before a coupled GPU pilot.
 
-The current `phase0-20260823-r5` archive passed its software gate: Reference and
-CPU contexts, fixed-index bond updates without Context rebuild, inactive-bond
-nonbonded null-equivalence, project/polychrom HDF5 round trips, exact polychrom
-commit and environment hashes. Its CUDA check returned `CUDA_ERROR_NO_DEVICE
-(100)` because this sandbox does not expose the host GPU. Consequently
-`phase0_gate=fail` and `phase3_cuda_authorized=false`. Treat this as **CUDA
-unverified**, not as evidence of a broken host driver; a real-device Context
-still gates Phase 3. The archive also contains a source snapshot.
+The current real-device archive is `phase0-20260824-r7`; every gate passes and
+`phase3_cuda_authorized=true`. The preceding non-overwriting `r6` is the useful
+failure control: the locked environment supplies `cuda-nvrtc 12.9.86`, whereas
+driver `560.35.03` supports PTX through CUDA 12.6, so an unqualified launch
+fails with `CUDA_ERROR_UNSUPPORTED_PTX_VERSION (222)`. Preloading the installed
+CUDA 12.6 NVRTC resolves the mismatch without changing the environment:
+
+```bash
+env LD_PRELOAD=/usr/local/cuda-12.6/lib64/libnvrtc.so.12.6.85 \
+  LD_LIBRARY_PATH=/usr/local/cuda-12.6/lib64 \
+  conda run -n topolock-polychrom condensin-ii phase0-smoke \
+  --out 01-environment-api-smoke-test/outfile/<run-id>
+```
+
+Use the same explicit preload for any CUDA pilot on this host until the lock is
+rebuilt against CUDA 12.6. Both `r6` and `r7` retain source snapshots and full
+exceptions/provenance; do not relabel the preload workaround as a dependency
+lock fix.

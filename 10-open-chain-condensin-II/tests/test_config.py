@@ -229,6 +229,12 @@ def test_seed_streams_must_be_distinct(valid_raw):
         config_from_dict(valid_raw)
 
 
+def test_zero_integrator_seed_is_rejected_as_nonreplayable(valid_raw):
+    valid_raw["seeds"]["integrator_seed"] = 0
+    with pytest.raises(ConfigError, match="integrator_seed"):
+        config_from_dict(valid_raw)
+
+
 @pytest.mark.parametrize("directory", ["/tmp/out", "../out", "phase/../../out"])
 def test_output_directory_must_be_portable(valid_raw, directory):
     valid_raw["output"]["directory"] = directory

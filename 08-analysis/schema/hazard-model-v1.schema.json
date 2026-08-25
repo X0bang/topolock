@@ -4,7 +4,7 @@
   "title": "TopoLock local passage hazard model v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["$schema", "model_id", "data_class", "fit_role", "intercept_log_rate", "coefficients", "parameter_covariance", "domain", "time_basis", "feature_contract", "model_provenance_ref", "calibration_provenance_ref"],
+  "required": ["$schema", "model_id", "data_class", "fit_role", "intercept_log_rate", "coefficients", "parameter_covariance", "domain", "joint_domain", "time_basis", "feature_contract", "model_provenance_ref", "calibration_provenance_ref", "calibration_contract"],
   "properties": {
     "$schema": {"const": "urn:topolock:integration:hazard-model:v1"},
     "model_id": {"type": "string", "minLength": 1},
@@ -14,6 +14,7 @@
     "coefficients": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "number"}},
     "parameter_covariance": {"type": "object", "minProperties": 2, "additionalProperties": {"type": "object", "minProperties": 2, "additionalProperties": {"type": "number"}}},
     "domain": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}},
+    "joint_domain": {"type": "object", "additionalProperties": false, "required": ["method", "predictors", "centers", "scales", "max_normalized_distance", "support_sha256"], "properties": {"method": {"const": "scaled_nearest_calibration_neighbor"}, "predictors": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}, "centers": {"type": "array", "minItems": 1, "items": {"type": "array", "minItems": 1, "items": {"type": "number"}}}, "scales": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "number", "exclusiveMinimum": 0}}, "max_normalized_distance": {"type": "number", "exclusiveMinimum": 0}, "support_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}},
     "time_basis": {"$ref": "urn:topolock:integration:feature:v1#/$defs/timeBasis"},
     "feature_contract": {
       "type": "object", "additionalProperties": false,
@@ -27,7 +28,8 @@
       }
     },
     "model_provenance_ref": {"type": "string", "minLength": 1},
-    "calibration_provenance_ref": {"type": "string", "minLength": 1}
+    "calibration_provenance_ref": {"type": "string", "minLength": 1},
+    "calibration_contract": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["kind", "target_artifact_sha256", "fit_artifact_sha256"], "properties": {"kind": {"const": "synthetic_fixture"}, "target_artifact_sha256": {"type": "null"}, "fit_artifact_sha256": {"type": "null"}}}, {"type": "object", "additionalProperties": false, "required": ["kind", "target_artifact_sha256", "fit_artifact_sha256"], "properties": {"kind": {"const": "explicit_local_passage_fit"}, "target_artifact_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "fit_artifact_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}]}
   },
   "description": "Semantic validation rejects motor speed, P_create/P_remove/B_topo and topology predictors."
 }

@@ -6,7 +6,7 @@
 > 必须在 planning、editing、running、reviewing 或 reporting 前读完；冲突按权威顺序和最新实测/正式报告处理。
 <!-- Agent 必读 -->
 
-> 状态：**设计、环境锁定与 Phase 0–2 软件骨架已完成；Phase 1 bounded diagnostics 已运行但科学 calibration 未通过，尚未启动 coupled simulation**（2026-08-23）。
+> 状态：**Phase 0–2 与 G00/C0 equilibrium initialization 已完成；Phase 3 的定向 collision gate、energy-limited one-cycle executor 和 matched controls 已通过。已运行 bounded coupled MD，但 multi-cycle checkpoint/resume、完整 condition matrix 与 physical time mapping 尚未完成，因此 production 未授权**（2026-08-25）。
 > 完整模型、对照、验收标准与文献证据见 [`plan.md`](plan.md)。
 
 ## 要回答的问题
@@ -97,11 +97,13 @@ stage 的直接续跑，也不是项目原定义的 Level 2（后者是 `0.2–1
 
 当前 `topolock-polychrom` environment 已建立并锁定；package、Phase 0 smoke-test 入口、
 polymer primitives、motor、dynamic bond、HDF5/checkpoint 与 tests 已落地。全测试基线为
-`207 passed, 30 subtests passed`（2026-08-23）。最新 Phase 0 `r5` 归档的 software gate
-（Reference / CPU、fixed bond、inactive-bond null-equivalence、HDF5、exact provenance）通过；
-CUDA 因当前 sandbox 不暴露 host GPU 而为 `no_visible_cuda_device`，所以完整 Phase 0 gate
-正确标为 fail、Phase 3 device gate 未获授权。以上表示 CPU 软件骨架可用，不等于 Phase 1
-scientific calibration 或 CUDA compatibility 已通过。Phase 2 当前 replay archive 是
+`253 passed, 30 subtests passed`（2026-08-25）。最新 real-device Phase 0 `r7` 的
+Reference/CPU/CUDA、fixed bond、inactive-bond null-equivalence、HDF5 与 provenance gates
+全部通过。未加兼容环境的 `r6` 会因 locked NVRTC 12.9 超过 driver 560 所支持的 CUDA 12.6
+而报 `CUDA_ERROR_UNSUPPORTED_PTX_VERSION (222)`；`r7` 通过显式 preload 系统 NVRTC 12.6
+验证，细节与二进制 hash 见 Phase 0 compatibility sidecar。这消除了 device smoke blocker，
+但不等于 dependency lock 已修复，也不等于 Phase 1 scientific calibration 已通过。
+Phase 2 当前 replay archive 是
 `03-motor-unit-tests/outfile/mixed_rep00-schema2-r1`，240 个事件及 manifest 已逐文件校验。
 
 Phase 1 已完成 20-block smoke 与 1000-block relaxation diagnostic。两次均为 0 crossing、
@@ -110,24 +112,24 @@ Phase 1 已完成 20-block smoke 与 1000-block relaxation diagnostic。两次�
 （目标 `50 nm`），说明 deterministic U 初态远未达到弯曲平衡。其 `tau_R≈69 blocks`
 不是可信的全链 relaxation time；归档正确保留 `production_gate_evaluated=false`。
 
-随后已实现 seeded self-avoiding discrete-WLC initializer。生产尺度初态满足 fixed endpoints、
-bond 与 excluded-volume hard gates，8-seed proposal ensemble 的 persistence fit 均值为
-`50.31 nm`。3 个各 2000-block 的正式 convergence replicas 合计 6000 blocks，仍为
-0 crossing/0 bond violation；但 `Q1–Q3/Rg` 的 full/half-window 时标与 replicas 间不收敛，
-审计报告保留 `selected_tau_blocks=null`。`10 fs` 与 paired `5 fs` pilot 都稳定，bond mean
-分别为 `6.80043/6.80044 nm`；persistence fits 为 `51.85/53.89 nm`，但尚非 equilibrium
-timestep-halving gate，因此不能据此启动 `300 tau_int` production。
+为消除 initializer bias，现已采用 fixed-end Metropolis crankshaft sampler。最终 `4×8M`
+shape audit 的 Rg、Q1–Q3 与 local tangent 全部通过预设 `Rhat≤1.01`、bulk/tail ESS `≥400`
+门槛；最慢的 tangent 为 `Rhat=1.00765`、bulk/tail ESS `549.5/1225.7`。随后 `4×1 ns`
+motor/slip-link-off FENE Langevin burn-in 也通过：late persistence length 为
+`48.27–59.67 nm`，0 crossing、0 bond violation，所有 ensemble-drift gates 通过。先前
+`200 ps` 批次因一个副本 `60.69 nm` 超出预设容差而保留为 failed audit，没有降低阈值。
 
-## 下一步
+## Phase 3 最新进展与下一步
 
-下一步用 WLC ensemble 完成更长的 burn-in/trajectory-length convergence，比较 `Q1–Q3`、
-`Rg/gyration` 慢尾并冻结 sampling dynamics；随后再做 cadence/timestep halving、
-G00–G11/force matrix 与 no-crossing exposure；
-Phase 2 保持 pure-Python replay tests 全通过。Phase 3 当前仅生成 dry-run resource plan，
-不会创建 OpenMM `Context`。dry-run 已证明当前 E2 U 初态若立即激活 slip-link 会产生约
-`105451 kBT` 的非物理弹簧能，故 runtime 必须实现 pre-equilibration → capture recheck →
-stiffness ramp。只有前置 gate 与 real-device CUDA smoke 均通过，才提交短
-coupled pilot；production parameter scan 仍不在当前范围。
+被动 `300 tau_R` 暴露已由 600-trial directed collision matrix 取代：5/10 fs 两组均为
+300/300 零失败，单侧 95% failure-probability 上界 `0.009936 < 0.01`。runtime 对任何 CCD
+crossing 采用 fail-closed，并保留 failure frame/checkpoint/manifest。
+
+Phase 3 选定 `r0=14 nm, k=1 kJ mol⁻¹ nm⁻²`、`10-block crossfade + 40-block response` 的
+one-bead microstep。4 个完整 100-bp cycles 与 12-run matched-control matrix 均安全通过；
+active final virtual anchor 均值 `14.33 nm`，static/passive 为 `37.66/36.22 nm`。loop `Rg`
+尚不构成稳定 signature。下一步是 multi-cycle exact checkpoint/resume 与完整 condition
+matrix；在此之前 `coupled_readiness=false`，不得启动 production parameter scan。
 
 ## 环境与常用命令
 
@@ -137,8 +139,10 @@ coupled pilot；production parameter scan 仍不在当前范围。
 cd ~/project/topoLock-v1-26-08-10/10-open-chain-condensin-II
 ~/miniforge3/bin/conda run -n topolock-polychrom python -m pytest -q
 
-# 完整 Phase 0；当前 sandbox 的 CUDA 子 gate 会正确失败
-~/miniforge3/bin/conda run -n topolock-polychrom condensin-ii phase0-smoke \
+# 本机完整 Phase 0；CUDA 12.6 preload 是 driver 560 的必要兼容层
+env LD_PRELOAD=/usr/local/cuda-12.6/lib64/libnvrtc.so.12.6.85 \
+  LD_LIBRARY_PATH=/usr/local/cuda-12.6/lib64 \
+  ~/miniforge3/bin/conda run -n topolock-polychrom condensin-ii phase0-smoke \
   --out 01-environment-api-smoke-test/outfile/<run-id>
 
 # 先 dry-run，再提交 immutable CPU calibration output
@@ -149,6 +153,12 @@ cd ~/project/topoLock-v1-26-08-10/10-open-chain-condensin-II
 ~/miniforge3/bin/conda run -n topolock-polychrom condensin-ii calibrate-polymer \
   --config 02-open-chain-polymer-calibration/infile/calibration.yaml \
   --resume-from <parent-run-or-manifest> --out <new-child-run>
+
+# fixed-end canonical shape sampling；之后仍须运行 FENE Langevin burn-in
+~/miniforge3/bin/conda run -n topolock-polychrom condensin-ii sample-equilibrium \
+  --config 02-open-chain-polymer-calibration/infile/G00-C0-wlc-convergence-rep00.yaml \
+  --out <new-shape-run> --moves 500000 --seed 92001 \
+  --sample-every 500 --checkpoint-every 250000 --maximum-angle 0.5
 
 # pure-Python motor replay 与 planning-only coupled safety report
 ~/miniforge3/bin/conda run -n topolock-polychrom condensin-ii motor-generate \

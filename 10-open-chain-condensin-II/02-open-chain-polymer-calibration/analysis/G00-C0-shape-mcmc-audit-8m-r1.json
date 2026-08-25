@@ -1,0 +1,436 @@
+{
+  "analysis_code_files_sha256": {
+    "02-open-chain-polymer-calibration/analysis/shape_sampler_audit.py": "509848c825bbd61d281cec033850584d3d5d52d14958dc602beaf37d775b165e",
+    "src/condensin_ii/config.py": "0ad15f8585d827fa9cba3958a1a46f36b413d745307c78b968a4e05a36fd7e1e",
+    "src/condensin_ii/convergence.py": "480192d7f5faf0f528a4d4d97b41c7bfd6896da5d61c841abb99cbdcc7edfbe1",
+    "src/condensin_ii/equilibrium_runner.py": "9741a267235df54ce32adb80190f3e34f67dbafb04f5fc75e6132fa7eb36333a",
+    "src/condensin_ii/polymer.py": "4e7f86cd0486dd097db19d6b012f9feebf44afbe17cd98479dc1cdfbaeb137af",
+    "src/condensin_ii/provenance.py": "5ff12e9edda95ab50b4dcc8809fbd7ccd757bf5c734ff8d1410363698091d331"
+  },
+  "analysis_script_sha256": "509848c825bbd61d281cec033850584d3d5d52d14958dc602beaf37d775b165e",
+  "burn_in_draws_by_observable": {
+    "Q1_norm_nm": 0,
+    "Q2_norm_nm": 60,
+    "Q3_norm_nm": 180,
+    "mean_adjacent_tangent_dot": 2050,
+    "radius_of_gyration_nm": 60
+  },
+  "common_burn_in_draws": 2050,
+  "coupled_readiness": false,
+  "criteria": {
+    "acceptance_fraction_range": [
+      0.15,
+      0.85
+    ],
+    "maximum_energy_tracking_error_kj_per_mol": 1e-06,
+    "maximum_rhat": 1.01,
+    "minimum_bulk_ess": 400,
+    "minimum_replicas": 4,
+    "minimum_tail_ess": 400
+  },
+  "diagnostics": {
+    "Q1_norm_nm": {
+      "bulk_ess": 22587.45880861406,
+      "draws_per_chain": 16000,
+      "folded_rank_normalized_rhat": 1.0000838762863258,
+      "mcse_mean": 0.7999584805576518,
+      "minimum_bulk_ess": 400.0,
+      "minimum_tail_ess": 400.0,
+      "n_chains": 4,
+      "passed": true,
+      "rank_normalized_rhat": 1.0003448360774785,
+      "rhat": 1.0003448360774785,
+      "rhat_limit": 1.01,
+      "split_chain_count": 8,
+      "split_draws_per_chain": 8000,
+      "tail_ess": 32104.193712403863
+    },
+    "Q2_norm_nm": {
+      "bulk_ess": 17923.106259058008,
+      "draws_per_chain": 15940,
+      "folded_rank_normalized_rhat": 1.0000965666630797,
+      "mcse_mean": 0.44415876024656237,
+      "minimum_bulk_ess": 400.0,
+      "minimum_tail_ess": 400.0,
+      "n_chains": 4,
+      "passed": true,
+      "rank_normalized_rhat": 1.0004438562508973,
+      "rhat": 1.0004438562508973,
+      "rhat_limit": 1.01,
+      "split_chain_count": 8,
+      "split_draws_per_chain": 7970,
+      "tail_ess": 27310.78765481085
+    },
+    "Q3_norm_nm": {
+      "bulk_ess": 20033.688725072345,
+      "draws_per_chain": 15820,
+      "folded_rank_normalized_rhat": 1.000125007901687,
+      "mcse_mean": 0.2813498983704982,
+      "minimum_bulk_ess": 400.0,
+      "minimum_tail_ess": 400.0,
+      "n_chains": 4,
+      "passed": true,
+      "rank_normalized_rhat": 1.0001762236830396,
+      "rhat": 1.0001762236830396,
+      "rhat_limit": 1.01,
+      "split_chain_count": 8,
+      "split_draws_per_chain": 7910,
+      "tail_ess": 30191.24302414512
+    },
+    "mean_adjacent_tangent_dot": {
+      "bulk_ess": 549.5016054755462,
+      "draws_per_chain": 13950,
+      "folded_rank_normalized_rhat": 1.0019762514126034,
+      "mcse_mean": 0.00011676739673990882,
+      "minimum_bulk_ess": 400.0,
+      "minimum_tail_ess": 400.0,
+      "n_chains": 4,
+      "passed": true,
+      "rank_normalized_rhat": 1.007645116739563,
+      "rhat": 1.007645116739563,
+      "rhat_limit": 1.01,
+      "split_chain_count": 8,
+      "split_draws_per_chain": 6975,
+      "tail_ess": 1225.6651223368494
+    },
+    "radius_of_gyration_nm": {
+      "bulk_ess": 7520.852189649463,
+      "draws_per_chain": 15940,
+      "folded_rank_normalized_rhat": 1.0001653891032898,
+      "mcse_mean": 0.8634303650788682,
+      "minimum_bulk_ess": 400.0,
+      "minimum_tail_ess": 400.0,
+      "n_chains": 4,
+      "passed": true,
+      "rank_normalized_rhat": 1.0008519968323544,
+      "rhat": 1.0008519968323544,
+      "rhat_limit": 1.01,
+      "split_chain_count": 8,
+      "split_draws_per_chain": 7970,
+      "tail_ess": 16288.270937718484
+    }
+  },
+  "full_fene_equilibrium_claim": false,
+  "kind": "fixed_bond_shape_sampler_multichain_audit",
+  "langevin_burn_in_required": true,
+  "post_burn_in_summary": {
+    "Q1_norm_nm": {
+      "chain_means": [
+        301.21080083934737,
+        299.07915682204407,
+        298.13453562013234,
+        296.7399414202892
+      ],
+      "common_draws_per_chain": 16000,
+      "pooled_mean": 298.79110867545324,
+      "pooled_standard_deviation": 120.22135565702877
+    },
+    "Q2_norm_nm": {
+      "chain_means": [
+        146.41437050491336,
+        147.59612115847943,
+        148.07865488009412,
+        149.89040714004753
+      ],
+      "common_draws_per_chain": 15940,
+      "pooled_mean": 147.99488842088363,
+      "pooled_standard_deviation": 59.45926713497486
+    },
+    "Q3_norm_nm": {
+      "chain_means": [
+        97.02898263647224,
+        97.22098920276703,
+        96.16058779479901,
+        96.58126386086478
+      ],
+      "common_draws_per_chain": 15820,
+      "pooled_mean": 96.74795587372577,
+      "pooled_standard_deviation": 39.821485878862624
+    },
+    "mean_adjacent_tangent_dot": {
+      "chain_means": [
+        0.8644853831583676,
+        0.8647630698931142,
+        0.8651701705711056,
+        0.8646443629333939
+      ],
+      "common_draws_per_chain": 13950,
+      "pooled_mean": 0.8647657466389953,
+      "pooled_standard_deviation": 0.0027346239147443717
+    },
+    "radius_of_gyration_nm": {
+      "chain_means": [
+        501.15732554473965,
+        498.8947946577693,
+        503.125154984066,
+        502.45252580716004
+      ],
+      "common_draws_per_chain": 15940,
+      "pooled_mean": 501.40745024843375,
+      "pooled_standard_deviation": 74.8711320367958
+    }
+  },
+  "read_only": true,
+  "reasons": [],
+  "replica_count": 4,
+  "replicas": [
+    {
+      "acceptance_fraction": 0.619389375,
+      "energy_tracking": {
+        "bending_error_kj_per_mol": 6.763002602383494e-09,
+        "wca_error_kj_per_mol": 3.688125360667982e-10
+      },
+      "equilibration_selections": {
+        "Q1_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 5064.330103655419,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 3.159351715333731
+        },
+        "Q2_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 4319.443840386955,
+          "retained_samples": 15940,
+          "start_index": 60,
+          "statistical_inefficiency": 3.6902899051402
+        },
+        "Q3_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 5168.958719338286,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 3.0954010021670806
+        },
+        "mean_adjacent_tangent_dot": {
+          "candidate_count": 200,
+          "effective_samples": 141.5756874443155,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 113.0137546130095
+        },
+        "radius_of_gyration_nm": {
+          "candidate_count": 200,
+          "effective_samples": 2072.710278929383,
+          "retained_samples": 15940,
+          "start_index": 60,
+          "statistical_inefficiency": 7.690413929067542
+        }
+      },
+      "first_move": 500,
+      "initialization_seed": 1301,
+      "last_move": 8000000,
+      "legacy_implicit_implementation_id": true,
+      "model_definition_sha256": "8734a85bbad4434b32282b9ce1e6b8a968f350cc8a8a4b60ea89a281540e966d",
+      "proposal_sha256": "1bd279963358a546b4facc85a8e5a49958dd23b187f0f31d4c39ed684a676551",
+      "protocol": {
+        "maximum_angle_radians": 0.5,
+        "maximum_span_beads": null,
+        "minimum_span_beads": 2,
+        "pair_chunk_size": 128,
+        "sample_every_moves": 500,
+        "seed": 92001
+      },
+      "replica_id": "replica_000",
+      "run_name": "G00-C0-shape-mcmc-rep00-8m-r1",
+      "sample_count": 16000,
+      "sampler_implementation_id": "fixed_end_uniform_span_crankshaft_v1",
+      "sampler_seed": 92001,
+      "source_manifest_sha256": "dff8e595b34d248b3c6922468267b1ad9e4228790ed1893754807af0f4c05e56"
+    },
+    {
+      "acceptance_fraction": 0.617985875,
+      "energy_tracking": {
+        "bending_error_kj_per_mol": 1.7438651411794126e-08,
+        "wca_error_kj_per_mol": 2.6983570933225565e-10
+      },
+      "equilibration_selections": {
+        "Q1_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 5771.531246170268,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 2.772227909294763
+        },
+        "Q2_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 4723.452727393008,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 3.3873526260166047
+        },
+        "Q3_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 4717.448093984391,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 3.391664239062413
+        },
+        "mean_adjacent_tangent_dot": {
+          "candidate_count": 200,
+          "effective_samples": 220.30818564818543,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 72.62553569185451
+        },
+        "radius_of_gyration_nm": {
+          "candidate_count": 200,
+          "effective_samples": 1685.148669101631,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 9.494711234308932
+        }
+      },
+      "first_move": 500,
+      "initialization_seed": 1401,
+      "last_move": 8000000,
+      "legacy_implicit_implementation_id": true,
+      "model_definition_sha256": "8734a85bbad4434b32282b9ce1e6b8a968f350cc8a8a4b60ea89a281540e966d",
+      "proposal_sha256": "1bd279963358a546b4facc85a8e5a49958dd23b187f0f31d4c39ed684a676551",
+      "protocol": {
+        "maximum_angle_radians": 0.5,
+        "maximum_span_beads": null,
+        "minimum_span_beads": 2,
+        "pair_chunk_size": 128,
+        "sample_every_moves": 500,
+        "seed": 92002
+      },
+      "replica_id": "replica_001",
+      "run_name": "G00-C0-shape-mcmc-rep01-8m-r2",
+      "sample_count": 16000,
+      "sampler_implementation_id": "fixed_end_uniform_span_crankshaft_v1",
+      "sampler_seed": 92002,
+      "source_manifest_sha256": "c1777e40066349c36c93fb01cf6cceaff170f2fb263f013d2b2901a38ffc16b1"
+    },
+    {
+      "acceptance_fraction": 0.617727,
+      "energy_tracking": {
+        "bending_error_kj_per_mol": 1.545231498312205e-09,
+        "wca_error_kj_per_mol": 3.092841538432367e-10
+      },
+      "equilibration_selections": {
+        "Q1_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 5194.510094818059,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 3.0801749747221177
+        },
+        "Q2_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 4278.644540937662,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 3.739502042507511
+        },
+        "Q3_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 4968.619965272034,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 3.2202100607072675
+        },
+        "mean_adjacent_tangent_dot": {
+          "candidate_count": 200,
+          "effective_samples": 197.98345945682476,
+          "retained_samples": 15337,
+          "start_index": 663,
+          "statistical_inefficiency": 77.46606732743054
+        },
+        "radius_of_gyration_nm": {
+          "candidate_count": 200,
+          "effective_samples": 2063.966144750839,
+          "retained_samples": 15940,
+          "start_index": 60,
+          "statistical_inefficiency": 7.722994895308359
+        }
+      },
+      "first_move": 500,
+      "initialization_seed": 1501,
+      "last_move": 8000000,
+      "legacy_implicit_implementation_id": true,
+      "model_definition_sha256": "8734a85bbad4434b32282b9ce1e6b8a968f350cc8a8a4b60ea89a281540e966d",
+      "proposal_sha256": "1bd279963358a546b4facc85a8e5a49958dd23b187f0f31d4c39ed684a676551",
+      "protocol": {
+        "maximum_angle_radians": 0.5,
+        "maximum_span_beads": null,
+        "minimum_span_beads": 2,
+        "pair_chunk_size": 128,
+        "sample_every_moves": 500,
+        "seed": 92003
+      },
+      "replica_id": "replica_002",
+      "run_name": "G00-C0-shape-mcmc-rep02-8m-r2",
+      "sample_count": 16000,
+      "sampler_implementation_id": "fixed_end_uniform_span_crankshaft_v1",
+      "sampler_seed": 92003,
+      "source_manifest_sha256": "ce14e256e553b6f732e5406741c7dfb1bff9e22025593a0c0a7f55a0d1a4fd1f"
+    },
+    {
+      "acceptance_fraction": 0.61850375,
+      "energy_tracking": {
+        "bending_error_kj_per_mol": 1.018725015455857e-08,
+        "wca_error_kj_per_mol": 5.885052445364636e-10
+      },
+      "equilibration_selections": {
+        "Q1_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 5774.799081549016,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 2.7706591647701457
+        },
+        "Q2_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 4168.565432376225,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 3.8382508945959986
+        },
+        "Q3_norm_nm": {
+          "candidate_count": 200,
+          "effective_samples": 5642.277286572688,
+          "retained_samples": 15820,
+          "start_index": 180,
+          "statistical_inefficiency": 2.8038324237711487
+        },
+        "mean_adjacent_tangent_dot": {
+          "candidate_count": 200,
+          "effective_samples": 171.29961290651283,
+          "retained_samples": 13950,
+          "start_index": 2050,
+          "statistical_inefficiency": 81.43626108258192
+        },
+        "radius_of_gyration_nm": {
+          "candidate_count": 200,
+          "effective_samples": 1699.4779533003161,
+          "retained_samples": 16000,
+          "start_index": 0,
+          "statistical_inefficiency": 9.414655817646036
+        }
+      },
+      "first_move": 500,
+      "initialization_seed": 13001,
+      "last_move": 8000000,
+      "legacy_implicit_implementation_id": true,
+      "model_definition_sha256": "8734a85bbad4434b32282b9ce1e6b8a968f350cc8a8a4b60ea89a281540e966d",
+      "proposal_sha256": "1bd279963358a546b4facc85a8e5a49958dd23b187f0f31d4c39ed684a676551",
+      "protocol": {
+        "maximum_angle_radians": 0.5,
+        "maximum_span_beads": null,
+        "minimum_span_beads": 2,
+        "pair_chunk_size": 128,
+        "sample_every_moves": 500,
+        "seed": 92004
+      },
+      "replica_id": "replica_003",
+      "run_name": "G00-C0-shape-mcmc-rep03-8m-r2",
+      "sample_count": 16000,
+      "sampler_implementation_id": "fixed_end_uniform_span_crankshaft_v1",
+      "sampler_seed": 92004,
+      "source_manifest_sha256": "aec945aed9a71d94602b6f055f741036a77b459a7d9de9e7d6431358c6e85960"
+    }
+  ],
+  "schema_version": 1,
+  "status": "pass"
+}

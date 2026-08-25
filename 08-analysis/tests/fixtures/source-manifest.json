@@ -1,10 +1,14 @@
 {
   "schema_version": 1,
   "files": {
+    "passage-executor-source.py": {
+      "bytes": 174,
+      "sha256": "68986dddef3a37f276e84ccd3848d4e4038cb1a2055477214eed01c56793e39a"
+    },
     "source-config.json": {
       "bytes": 158,
       "sha256": "a65db473d9e6415cf120f307ebf6ac161d79548586afa381ebf12a32b60e93a2"
     }
   },
-  "tree_sha256": "e838ca64f0dd898934b5a62cdbd45a5a3e47f55eb4517c6cbb96aa6b30f4dbb6"
+  "tree_sha256": "78bb8ffe1b44d7ba23a4f41ce78bc9099857634759a63cfdd994c2a4c65bfb89"
 }

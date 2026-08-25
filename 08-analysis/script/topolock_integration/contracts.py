@@ -28,7 +28,10 @@ MOTOR_STATES = {
     "bridge_only", "atp_off", "motor_off", "unbound",
 }
 CTD_MODES = {"off", "implicit_spring", "explicit_particles"}
-FORCE_PROTOCOLS = {"none", "constant_force", "fixed_separation", "curtain_field"}
+FORCE_PROTOCOLS = {
+    "none", "constant_force", "fixed_separation", "harmonic_endpoint_tethers",
+    "curtain_field",
+}
 TIME_ENGINES = {"synthetic", "lammps", "openmm"}
 
 STANDARD_ERROR_FIELDS = {
@@ -111,11 +114,22 @@ def validate_time_basis(raw: Any) -> dict[str, Any]:
 
 def validate_force_protocol(raw: Any) -> dict[str, Any]:
     value = dict(_mapping(raw, "force_protocol"))
-    _keys(value, {"kind"}, {"endpoint_force_pn", "endpoint_separation_nm", "body_force_pn"}, "force_protocol")
+    _keys(
+        value, {"kind"},
+        {
+            "endpoint_force_pn", "endpoint_separation_nm", "trap_separation_nm",
+            "tether_stiffness_kj_per_mol_nm2", "body_force_pn",
+        },
+        "force_protocol",
+    )
     kind = _enum(value["kind"], FORCE_PROTOCOLS, "force_protocol.kind")
     expected = {
         "none": set(), "constant_force": {"endpoint_force_pn"},
-        "fixed_separation": {"endpoint_separation_nm"}, "curtain_field": {"body_force_pn"},
+        "fixed_separation": {"endpoint_separation_nm"},
+        "harmonic_endpoint_tethers": {
+            "trap_separation_nm", "tether_stiffness_kj_per_mol_nm2",
+        },
+        "curtain_field": {"body_force_pn"},
     }[kind]
     if set(value) - {"kind"} != expected:
         raise ContractError(f"force_protocol {kind!r} requires exactly {sorted(expected)}")
@@ -125,6 +139,14 @@ def validate_force_protocol(raw: Any) -> dict[str, Any]:
     elif kind == "fixed_separation":
         if _number(value["endpoint_separation_nm"], "endpoint_separation_nm", 0.0) <= 0:
             raise ContractError("fixed_separation requires endpoint_separation_nm > 0")
+    elif kind == "harmonic_endpoint_tethers":
+        if _number(value["trap_separation_nm"], "trap_separation_nm", 0.0) <= 0:
+            raise ContractError("harmonic endpoint tethers require trap_separation_nm > 0")
+        if _number(
+            value["tether_stiffness_kj_per_mol_nm2"],
+            "tether_stiffness_kj_per_mol_nm2", 0.0,
+        ) <= 0:
+            raise ContractError("harmonic endpoint tethers require positive stiffness")
     elif kind == "curtain_field":
         vector = value["body_force_pn"]
         if not isinstance(vector, list) or len(vector) != 3:
@@ -338,7 +360,7 @@ def validate_passage_event(raw: Any) -> dict[str, Any]:
         "execution", "topology_before", "topology_after", "feature_record_id",
         "feature_snapshot", "feature_record_sha256", "feature_provenance_ref",
         "hazard_sha256", "model_id", "model_artifact_sha256", "model_provenance_ref",
-        "calibration_provenance_ref",
+        "calibration_provenance_ref", "stage10_trust_policy_sha256",
     }
     _keys(value, required, set(), "passage event")
     if value["$schema"] != PASSAGE_EVENT_SCHEMA:
@@ -352,6 +374,10 @@ def validate_passage_event(raw: Any) -> dict[str, Any]:
     _integer(value["frame_index"], "frame_index")
     _integer(value["md_block"], "md_block")
     snapshot = validate_feature_record(value["feature_snapshot"])
+    if snapshot["data_class"] == "real" and snapshot["chain_form"] == "open_chain":
+        _digest(value["stage10_trust_policy_sha256"], "stage10_trust_policy_sha256")
+    elif value["stage10_trust_policy_sha256"] is not None:
+        raise ContractError("only real open-chain events may carry Stage-10 admission identity")
     snapshot_digest = hashlib.sha256(
         json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
     ).hexdigest()
@@ -425,12 +451,54 @@ def validate_passage_event(raw: Any) -> dict[str, Any]:
     if not isinstance(value["executed"], bool):
         raise ContractError("executed must be boolean")
     execution = dict(_mapping(value["execution"], "execution"))
-    _keys(execution, {"engine", "operation_id", "status"}, set(), "execution")
+    _keys(
+        execution,
+        {
+            "engine", "operation_id", "status", "executor_implementation_id",
+            "executor_source_sha256", "executor_provenance_ref",
+            "whole_chain_before_sha256", "whole_chain_after_sha256",
+            "receipt", "receipt_sha256",
+        },
+        set(), "execution",
+    )
     _text(execution["engine"], "execution.engine")
     _text(execution["operation_id"], "execution.operation_id")
+    _text(execution["executor_implementation_id"], "execution.executor_implementation_id")
+    _text(execution["executor_provenance_ref"], "execution.executor_provenance_ref")
+    _digest(execution["executor_source_sha256"], "execution.executor_source_sha256")
+    before_state_sha256 = _digest(execution["whole_chain_before_sha256"], "execution.whole_chain_before_sha256")
+    after_state_sha256 = _digest(execution["whole_chain_after_sha256"], "execution.whole_chain_after_sha256")
     status_value = _enum(execution["status"], {"executed", "passage_off", "not_selected"}, "execution.status")
     if value["executed"] != (status_value == "executed"):
         raise ContractError("executed flag disagrees with execution.status")
+    if status_value == "executed":
+        if before_state_sha256 == after_state_sha256:
+            raise ContractError("executed passage must change the canonical whole-chain state")
+        receipt = dict(_mapping(execution["receipt"], "execution.receipt"))
+        expected_receipt = {
+            "$schema": "urn:topolock:integration:passage-execution-receipt:v1",
+            "operation_id": execution["operation_id"],
+            "operation_type": "explicit_strand_passage",
+            "contour_indices": value["contour_indices"],
+            "before_state_sha256": before_state_sha256,
+            "after_state_sha256": after_state_sha256,
+            "engine": execution["engine"],
+            "executor_implementation_id": execution["executor_implementation_id"],
+            "executor_source_sha256": execution["executor_source_sha256"],
+            "executor_provenance_ref": execution["executor_provenance_ref"],
+        }
+        if receipt != expected_receipt:
+            raise ContractError("execution receipt disagrees with whole-chain transition")
+        receipt_sha256 = _digest(execution["receipt_sha256"], "execution.receipt_sha256")
+        actual_receipt_sha256 = hashlib.sha256(
+            json.dumps(receipt, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+        ).hexdigest()
+        if receipt_sha256 != actual_receipt_sha256:
+            raise ContractError("execution receipt digest mismatch")
+    elif execution["receipt"] is not None or execution["receipt_sha256"] is not None:
+        raise ContractError("unexecuted candidate cannot carry an execution receipt")
+    elif before_state_sha256 != after_state_sha256:
+        raise ContractError("unexecuted candidate cannot change whole-chain state")
     expected_counter_key = f"{value['config_sha256']}:{value['run_id']}:{value['feature_record_id']}"
     expected_rng_digest = hashlib.sha256(
         f"sha256-counter-v1:{rng['seed']}:{expected_counter_key}".encode("utf-8")
@@ -463,7 +531,10 @@ def validate_passage_event_stream(raw_events: Any) -> list[dict[str, Any]]:
     identities = {
         (item["run_id"], item["config_sha256"], item["chain_id"], item["data_class"], item["model_id"],
          item["model_artifact_sha256"], item["model_provenance_ref"], item["calibration_provenance_ref"],
-         item["rng"]["algorithm"], item["rng"]["seed"], item["execution"]["engine"])
+         item["stage10_trust_policy_sha256"],
+         item["rng"]["algorithm"], item["rng"]["seed"], item["execution"]["engine"],
+         item["execution"]["executor_implementation_id"], item["execution"]["executor_source_sha256"],
+         item["execution"]["executor_provenance_ref"])
         for item in events
     }
     if len(identities) != 1:

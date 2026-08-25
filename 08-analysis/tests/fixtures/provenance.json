@@ -5,7 +5,7 @@
   "data_class": "synthetic",
   "source_stage": "synthetic-fixture",
   "config_sha256": "a65db473d9e6415cf120f307ebf6ac161d79548586afa381ebf12a32b60e93a2",
-  "source_tree_sha256": "e838ca64f0dd898934b5a62cdbd45a5a3e47f55eb4517c6cbb96aa6b30f4dbb6",
+  "source_tree_sha256": "78bb8ffe1b44d7ba23a4f41ce78bc9099857634759a63cfdd994c2a4c65bfb89",
   "schema_versions": {
     "feature": 1,
     "hazard_model": 1,
@@ -20,15 +20,17 @@
   },
   "artifacts": {
     "features.jsonl": {"sha256": "96d6525ee670352133ef684c0aefdc3615b9a7d65c9c9769867c8eda3d66cc1f", "bytes": 8796},
-    "hazard-model.json": {"sha256": "9bc6046cf13304706439881d7e6acc4b2c0311765feb19d598dbb1fcc76c0aef", "bytes": 1589},
+    "hazard-model.json": {"sha256": "d4cf917f4184154c253398fd0d18c74899dc9f30ca0910732bb3a484397d0980", "bytes": 2143},
+    "passage-executor-source.py": {"sha256": "68986dddef3a37f276e84ccd3848d4e4038cb1a2055477214eed01c56793e39a", "bytes": 174},
     "source-config.json": {"sha256": "a65db473d9e6415cf120f307ebf6ac161d79548586afa381ebf12a32b60e93a2", "bytes": 158},
-    "source-manifest.json": {"sha256": "4a31c8f753fcf1d5cea9db6b611343dd0d10978222fbc43d6211fb69d3a35bec", "bytes": 266}
+    "source-manifest.json": {"sha256": "6dc7ffc9289c41409affae17931c27aed67e49afc946c41b4816c4f33290b8aa", "bytes": 412}
   },
   "artifact_roles": {
     "canonical_config": "source-config.json",
     "source_manifest": "source-manifest.json",
     "feature_stream": "features.jsonl",
-    "hazard_model": "hazard-model.json"
+    "hazard_model": "hazard-model.json",
+    "passage_executor_source": "passage-executor-source.py"
   },
   "software": {"python": "stdlib-only-contract"},
   "seeds": {"passage_seed": 0},

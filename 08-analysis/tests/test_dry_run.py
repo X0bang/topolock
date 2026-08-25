@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+import subprocess
+import shutil
+import sys
 import tempfile
 import unittest
 
@@ -41,7 +45,65 @@ class DryRunTests(unittest.TestCase):
             self.assertGreater(summary["executed_passages"], 0)
             events = (out / "passage-events.jsonl").read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(events), summary["candidate_records"])
+            self.assertTrue((out / "topolock_integration" / "integration.py").is_file())
+            self.assertTrue((out / "schema" / "feature-v1.schema.json").is_file())
+            self.assertTrue((out / "runtime-metadata.json").is_file())
+            self.assertTrue((out / "verify_dry_run_bundle.py").is_file())
             dry_run.verify_dry_run_bundle(out)
+
+    def test_bundle_verifies_in_isolated_subprocess_without_repository_imports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            out = workspace / "dry-run"
+            dry_run.run(out)
+            environment = os.environ.copy()
+            environment["PYTHONPATH"] = ""
+            completed = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(out / "verify_dry_run_bundle.py"),
+                    "--bundle", str(out),
+                ],
+                cwd=workspace,
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertIn("verified synthetic dry-run bundle", completed.stdout)
+
+    def test_bundle_rejects_a_different_python_minor_as_incompatible(self):
+        candidate = shutil.which("python3.10")
+        if candidate is None or sys.version_info[:2] == (3, 10):
+            self.skipTest("a different Python 3.10 runtime is unavailable")
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "dry-run"
+            dry_run.run(out)
+            completed = subprocess.run(
+                [candidate, "-I", "-B", str(out / "verify_dry_run_bundle.py")],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(completed.returncode, 0)
+            self.assertIn("runtime metadata is incompatible", completed.stderr)
+
+    def test_isolated_bundle_verifier_rejects_tampering(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            out = workspace / "dry-run"
+            dry_run.run(out)
+            (out / "dry-run-summary.json").write_text("{}\n", encoding="utf-8")
+            environment = os.environ.copy()
+            environment["PYTHONPATH"] = ""
+            completed = subprocess.run(
+                [sys.executable, "-I", "-B", str(out / "verify_dry_run_bundle.py")],
+                cwd=workspace,
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(completed.returncode, 0)
+            self.assertIn("integrity mismatch", completed.stderr)
 
     def test_output_manifest_detects_tampering(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -108,9 +170,9 @@ class DryRunTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "dry-run"
             dry_run.run(out)
-            module = next(out.glob("integration-source-*.py"))
+            module = out / "topolock_integration" / "integration.py"
             module.write_text(module.read_text() + "# tampered\n", encoding="utf-8")
-            _rehash_output(out, module.name)
+            _rehash_output(out, "topolock_integration/integration.py")
             with self.assertRaisesRegex(Exception, "source manifest|source_tree|covered"):
                 dry_run.verify_dry_run_bundle(out)
 

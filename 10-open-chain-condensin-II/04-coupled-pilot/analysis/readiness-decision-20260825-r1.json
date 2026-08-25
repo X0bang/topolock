@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "phase3_coupled_readiness_decision",
+  "decision_date": "2026-08-25",
+  "status": "not_authorized",
+  "short_coupled_pilot_authorized": false,
+  "coupled_production_authorized": false,
+  "gates": {
+    "phase0_real_device_cuda": {
+      "status": "pass_with_recorded_nvrtc_12_6_preload",
+      "dependency_lock_rebuilt": false
+    },
+    "fixed_bond_canonical_shape_equilibrium": {
+      "status": "pass",
+      "replicas": 4,
+      "moves_per_replica": 8000000
+    },
+    "fene_langevin_burnin": {
+      "status": "pass",
+      "replicas": 4,
+      "picoseconds_per_replica": 1000
+    },
+    "numerical_stress": {
+      "status": "pass",
+      "scope": "injected-crossing sensitivity, cadence halving, and timestep halving"
+    },
+    "no_crossing_300_tau_r_exposure": {
+      "status": "not_evaluated",
+      "passed": false
+    },
+    "physical_relaxation_time": {
+      "status": "not_selected",
+      "passed": false
+    },
+    "phase3_safe_activation_executor": {
+      "status": "not_implemented",
+      "required_protocol": "pre-equilibration -> capture recheck -> stiffness ramp",
+      "passed": false
+    },
+    "physical_time_mapping_and_motor_cadence": {
+      "status": "not_frozen",
+      "passed": false
+    }
+  },
+  "blocking_reasons": [
+    "The predeclared 300 tau_R zero-crossing Poisson exposure gate remains unevaluated.",
+    "No physical relaxation time has been selected for exposure accounting.",
+    "The runtime executor does not yet implement capture recheck and stiffness ramp; immediate E2 activation is about 105451 kBT.",
+    "Physical time mapping and motor-update cadence are not frozen.",
+    "The CUDA 12.6 preload is validated, but the CUDA 12.9 dependency lock has not been rebuilt."
+  ],
+  "evidence": {
+    "phase0_manifest": {
+      "path": "01-environment-api-smoke-test/outfile/phase0-20260824-r7/manifest.json",
+      "sha256": "c05381f2377e6b161a99a88c1bdfeabb2b416c19eca10c74ef99ec12c0619bf5"
+    },
+    "phase0_summary": {
+      "path": "01-environment-api-smoke-test/outfile/phase0-20260824-r7/summary.json",
+      "sha256": "60d534cb3e4b3f1c84fda40d83670785ec058521598561c15f562188c7ea302c"
+    },
+    "shape_audit": {
+      "path": "02-open-chain-polymer-calibration/analysis/G00-C0-shape-mcmc-audit-8m-r1.json",
+      "sha256": "a87f139ad0fbe3a14103acc16d061e5888b4a884d98886cc0cee49ba731ff80a"
+    },
+    "staged_equilibration_audit": {
+      "path": "02-open-chain-polymer-calibration/analysis/G00-C0-staged-equilibration-audit-8m-1ns-r2.json",
+      "sha256": "26cf39bc3aa943c16f594ea054f8cc67a050ef4b676a483501177c30c26194fa"
+    },
+    "numerical_stress_audit": {
+      "path": "02-open-chain-polymer-calibration/analysis/G00-C0-numerical-stress-audit-200ps-r4.json",
+      "sha256": "69011fd5945d3775b66c65e907e520df40199dd6985a876422c88203d7075d1e"
+    },
+    "exposure_feasibility": {
+      "path": "02-open-chain-polymer-calibration/analysis/G00-C0-300tau-feasibility-r1.json",
+      "sha256": "a35248525bad57e695d98ae31867528844377db2a98f31a382aed50ca3bc62b3"
+    }
+  },
+  "interpretation": "Equilibrium initialization is validated for G00/C0, but neither a coupled extrusion experiment nor production kinetics is scientifically authorized."
+}

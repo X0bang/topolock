@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-Gated prototype for open-chain DNA and human condensin II loop extrusion. Read `README.md` for status and `plan.md` for model assumptions and acceptance gates. Phase 0–2 software exists; bounded Phase 1 diagnostics failed equilibration, and no production simulation has run.
+Gated prototype for open-chain DNA and human condensin II loop extrusion. Read `README.md` for status and `plan.md` for model assumptions and acceptance gates. Phase 0–2, G00/C0 initialization, directed collision stress, and a bounded energy-limited one-cycle Phase 3 kernel pass. Coupled probes have run, but multi-cycle checkpoint/resume and production have not.
 
 The repository uses a phase-oriented layout:
 

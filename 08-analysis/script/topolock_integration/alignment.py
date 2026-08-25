@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Any, Callable, Mapping, Sequence
 
 from .contracts import MOTOR_STATES, validate_ctd_state, validate_feature_record
@@ -165,7 +166,141 @@ def align_ctd_events_to_frames(
     feature_records: Sequence[Mapping[str, Any]], ctd_events: Sequence[Mapping[str, Any]],
     *, initial_ctd_state: Mapping[str, Any],
 ) -> tuple[dict[str, Any], ...]:
-    return _align_state_events(
-        feature_records, ctd_events, initial_state=initial_ctd_state,
-        state_field="ctd_state", state_validator=validate_ctd_state, event_name="ctd",
-    )
+    """Replay CTD state with explicit residence-time transition semantics.
+
+    ``state_after`` is the state at ``event_effective_md_block``.  Bound CTD
+    residence advances by elapsed blocks between boundaries.  A bind/reset
+    starts residence at zero, continuation preserves binding identity and the
+    naturally advanced residence, and unbind produces the canonical off state.
+    Bridge/capture observables may evolve while binding identity is unchanged.
+    Events sharing a block are applied in contiguous ``event_id`` order.
+    """
+
+    frames = [validate_feature_record(record) for record in feature_records]
+    if not frames:
+        raise AlignmentError("feature stream is empty")
+    blocks = [item["md_block"] for item in frames]
+    if any(right <= left for left, right in zip(blocks, blocks[1:])):
+        raise AlignmentError("feature blocks must be strictly increasing")
+    identities = {
+        (item["run_id"], item["config_sha256"], item["data_class"], item["provenance_ref"])
+        for item in frames
+    }
+    if len(identities) != 1:
+        raise AlignmentError("feature stream mixes run/config/class/provenance")
+    run_id, config_sha256, _, _ = next(iter(identities))
+
+    def advance(raw_state: Mapping[str, Any], delta_blocks: int) -> dict[str, Any]:
+        if delta_blocks < 0:
+            raise AlignmentError("CTD state machine cannot move backward in time")
+        state = dict(raw_state)
+        if state["mode"] != "off":
+            state["residence_blocks"] = float(state["residence_blocks"]) + delta_blocks
+        return validate_ctd_state(state)
+
+    def binding_identity(state: Mapping[str, Any]) -> tuple[Any, ...]:
+        if state["mode"] == "off":
+            return ("off", "off")
+        parameter = "k_off_per_block" if state["mode"] == "implicit_spring" else "n_prot"
+        return state["mode"], state["line_id"], parameter, state[parameter]
+
+    def naturally_continues(expected: Mapping[str, Any], observed: Mapping[str, Any]) -> bool:
+        return (
+            expected["mode"] != "off"
+            and observed["mode"] != "off"
+            and binding_identity(expected) == binding_identity(observed)
+            and math.isclose(
+                float(observed["residence_blocks"]),
+                float(expected["residence_blocks"]),
+                rel_tol=0.0, abs_tol=1e-12,
+            )
+        )
+
+    normalized: list[dict[str, Any]] = []
+    previous_id, previous_block = -1, None
+    for raw in ctd_events:
+        required = {
+            "event_id", "event_effective_md_block", "config_sha256", "run_id",
+            "transition", "state_after",
+        }
+        if not isinstance(raw, Mapping) or set(raw) != required:
+            raise AlignmentError("ctd event fields mismatch")
+        event = dict(raw)
+        if (
+            not isinstance(event["event_id"], int) or isinstance(event["event_id"], bool)
+            or event["event_id"] != previous_id + 1
+        ):
+            raise AlignmentError("ctd event ids must be contiguous from zero")
+        block = event["event_effective_md_block"]
+        if (
+            not isinstance(block, int) or isinstance(block, bool)
+            or previous_block is not None and block < previous_block
+        ):
+            raise AlignmentError("ctd effective blocks must be nondecreasing")
+        if event["run_id"] != run_id or event["config_sha256"] != config_sha256:
+            raise AlignmentError("ctd event run/config mismatch")
+        if (
+            not isinstance(event["transition"], str)
+            or event["transition"] not in {"bind", "reset", "continuation", "unbind"}
+        ):
+            raise AlignmentError("unsupported CTD transition")
+        event["state_after"] = validate_ctd_state(event["state_after"])
+        normalized.append(event)
+        previous_id, previous_block = event["event_id"], block
+    if normalized and (
+        normalized[0]["event_effective_md_block"] < blocks[0]
+        or normalized[-1]["event_effective_md_block"] > blocks[-1]
+    ):
+        raise AlignmentError("ctd event lies outside feature range")
+
+    current = validate_ctd_state(initial_ctd_state)
+    current_block = blocks[0]
+    cursor = 0
+    latest_id: int | None = None
+    aligned: list[dict[str, Any]] = []
+    for frame_index, frame in enumerate(frames):
+        event_at_frame = False
+        while cursor < len(normalized) and normalized[cursor]["event_effective_md_block"] <= frame["md_block"]:
+            event = normalized[cursor]
+            event_block = event["event_effective_md_block"]
+            current = advance(current, event_block - current_block)
+            after = event["state_after"]
+            transition = event["transition"]
+            if transition == "bind":
+                valid = current["mode"] == "off" and after["mode"] != "off" and float(after["residence_blocks"]) == 0.0
+            elif transition == "unbind":
+                valid = current["mode"] != "off" and after["mode"] == "off"
+            elif transition == "continuation":
+                valid = naturally_continues(current, after)
+            else:
+                valid = (
+                    current["mode"] != "off" and after["mode"] != "off"
+                    and binding_identity(after) == binding_identity(current)
+                    and float(after["residence_blocks"]) == 0.0
+                )
+            if not valid:
+                raise AlignmentError(f"invalid CTD {transition} transition at block {event_block}")
+            current = after
+            current_block = event_block
+            event_at_frame = event_block == frame["md_block"]
+            latest_id = event["event_id"]
+            cursor += 1
+        current = advance(current, frame["md_block"] - current_block)
+        current_block = frame["md_block"]
+        observed = frame["ctd_state"]
+        if event_at_frame or frame_index == 0:
+            matches = observed == current
+        elif current["mode"] == "off":
+            matches = observed == current
+        else:
+            matches = naturally_continues(current, observed)
+        if not matches:
+            raise AlignmentError("aligned ctd state/residence disagrees with feature frame")
+        current = observed
+        aligned.append({
+            "feature": frame, "latest_ctd_event_id": latest_id,
+            "ctd_state_after": dict(current),
+        })
+    if cursor != len(normalized):
+        raise AlignmentError("not all ctd events were consumed")
+    return tuple(aligned)
